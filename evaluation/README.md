@@ -47,13 +47,13 @@ With W&B / MLflow keys in `.env` (see [tracking/](../tracking/README.md)), every
 - **1 - NED:** mean over items of 1 - edits ÷ max(reference, output length). Bounded 0–1, so a few runaway outputs cannot dominate it the way they dominate corpus CER.
 - **Latency:** mean seconds per item for `generate_text` (batch 1, on the eval GPU). Predictions cached before timing existed show —.
 
-Full definitions: [plan §9](../docs/training-plan.md#9-evaluation-and-gates).
+Full definitions: `docs/training-plan.md` §9 (internal docs, not in the public repo).
 
 ## Where results go
 
 | Path | Content | In git? |
 |---|---|---|
-| `[eval].output_dir/<checkpoint>/<split>/` for `start` and hub ids; `<checkpoint>/eval/<split>/` for local folders | `predictions.jsonl` (raw private text), `scores.json`, `fingerprint.txt` | no (private) |
+| `[eval].output_dir/<checkpoint>/<split>/` for `start` and hub ids; `<checkpoint>/eval/<config name>/<split>/` for local folders | `predictions.jsonl` (raw private text), `scores.json`, `fingerprint.txt` | no (private) |
 | `[eval].report_dir/report_<split>.md` + `.json` | scores, gates, prompts, the most improved and regressed items | no (quotes private text) |
 | `[eval].prompts_dir` = `report/prompts/eval/` | prompt registry, history, leaderboard | yes |
 

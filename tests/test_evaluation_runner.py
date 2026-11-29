@@ -12,6 +12,7 @@ from dataEngine.sources import golden_regions
 from dataEngine.splits import assign_splits, write_splits
 
 RAW = {
+    "name": "suite",
     "image": {"base_size": 1024, "image_size": 768, "crop_mode": False},
     "model": {"name_or_path": "m", "revision": "r", "attn_implementation": "eager"},
     "eval": {"output_dir": "outputs/eval/x", "no_repeat_ngram_size": 35},
@@ -28,7 +29,7 @@ def test_eval_dirs_and_labels(repo_tmp):
     assert runner.eval_dir("deepseek-ai/DeepSeek-OCR-2", RAW, "dev") == Path(
         "outputs/eval/x/deepseek-ai__DeepSeek-OCR-2/dev"
     )
-    assert runner.eval_dir(str(repo_tmp), RAW, "test") == repo_tmp / "eval" / "test"
+    assert runner.eval_dir(str(repo_tmp), RAW, "test") == repo_tmp / "eval" / "suite" / "test"
     assert runner.label("outputs/runs/stage1a_printed/merged") == "stage1a_printed/merged"
 
 

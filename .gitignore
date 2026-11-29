@@ -36,3 +36,6 @@ mlruns/
 mlartifacts/
 # W&B writes its local run copies here
 wandb/
+
+# design docs and plans: local only (2026-11-29)
+docs/

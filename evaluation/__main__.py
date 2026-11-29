@@ -86,9 +86,10 @@ def select_items(raw: dict, split: str) -> tuple[list[dict], list[str]]:
 
 
 def eval_dir(checkpoint: str, raw: dict, split: str) -> Path:
-    """Local checkpoints keep their results inside; `start` and hub ids go under the run."""
+    """Local checkpoints keep their results inside, one folder per eval config (two configs on
+    one checkpoint would otherwise overwrite each other); `start` and hub ids go under the run."""
     if checkpoint != START and Path(checkpoint).is_dir():
-        return Path(checkpoint) / "eval" / split
+        return Path(checkpoint) / "eval" / raw["name"] / split
     return Path(raw["eval"]["output_dir"]) / checkpoint.replace("/", "__") / split
 
 
