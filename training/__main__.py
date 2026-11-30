@@ -184,17 +184,29 @@ def train(
 
     trainer.save_model(str(cfg.train.output_dir / "adapter"))
     if trainer.is_world_process_zero():
-        merged = trainer.model.merge_and_unload()
-        merged.save_pretrained(cfg.train.output_dir / "merged", safe_serialization=True)
-        tokenizer.save_pretrained(cfg.train.output_dir / "merged")
+        save_merged(trainer.model, tokenizer, cfg.train.output_dir / "merged")
         log.info("saved adapter/ and merged/ in %s", cfg.train.output_dir)
+
+
+def save_merged(model, tokenizer, out_dir: Path) -> None:
+    """Base + adapter as one model folder that carries the model's own code.
+
+    Loaded from the hub, the model's config.json points back at the hub repo, whose code would
+    then load from its main branch (and only online). Registering the classes copies the
+    pinned code files into `out_dir` and points config.json at them.
+    """
+    merged = model.merge_and_unload()
+    merged.register_for_auto_class("AutoModel")
+    merged.config.register_for_auto_class()
+    merged.save_pretrained(out_dir, safe_serialization=True)
+    tokenizer.save_pretrained(out_dir)
 
 
 def merge(cfg: RunConfig, checkpoint: Path) -> None:
     """Base model (cfg.model) + the checkpoint's adapter → <checkpoint>/merged."""
-    merged = load_model(cfg.model, adapter=checkpoint).merge_and_unload()
-    merged.save_pretrained(checkpoint / "merged", safe_serialization=True)
-    load_tokenizer(cfg.model).save_pretrained(checkpoint / "merged")
+    save_merged(
+        load_model(cfg.model, adapter=checkpoint), load_tokenizer(cfg.model), checkpoint / "merged"
+    )
     log.info("merged %s -> %s", checkpoint, checkpoint / "merged")
 
 
