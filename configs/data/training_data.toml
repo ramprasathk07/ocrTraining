@@ -71,22 +71,31 @@ archives = [
     { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/hindi/akshara/test.zip", sha256 = "95303b5fb3fa2b7f71f3fbf5c48049c31dc2e436e71c84c6a3a25592aa005e8c" },
 ]
 
-[[downloads]]   # https://ilocr.iiit.ac.in/dataset/18/ (1.9 GB)
+[[downloads]]   # https://ilocr.iiit.ac.in/dataset/18/ (1.9 GB; sha256 measured 2026-11-30)
 name = "iiit_hw_dev"
 dest = "downloads/iiit_hw_dev"
 licence = "CC BY 4.0"
 archives = [
-    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/train.zip" },
-    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/val.zip" },
-    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/test.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/train.zip", sha256 = "a9edf0f73f40e5e56d508106ac133debe246e793ca52998a5319c36d57181c6c" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/val.zip", sha256 = "486f252e6a59afd36b38586f90397c1a7fcdb621027f5818268ac70c0a196700" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/test.zip", sha256 = "ab6f87250077fec25e59c28f93904b4aa8af4370820342de9e198032cbccbf95" },
 ]
 
-[[downloads]]   # https://ilocr.iiit.ac.in/icdar_2024_hwd/dataset.html, Task B page level, Hindi (2.8 GB); test has no labels
+[[downloads]]   # https://ilocr.iiit.ac.in/icdar_2024_hwd/dataset.html, Task B page level, Hindi (2.8 GB); test has no labels.
+# Each page label is the page text only: no boxes, line breaks or reading order (checked 2026-11-30)
 name = "icdar24_hw"
 dest = "downloads/icdar24_hw"
 licence = "not stated (ICDAR 2024 competition data; research use)"
 archives = [
-    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_Hindi_Training_Set.zip" },
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_Hindi_Training_Set.zip", sha256 = "5cab54d0ab64ecd9afa086183f3573b487f14e2e10a32e954c2714b24bc64fa0" },
+]
+
+[[downloads]]   # same site, Task A word level, Hindi train (1.9 GB): image paths + text in train.txt
+name = "icdar24_hw_words"
+dest = "downloads/icdar24_hw_words"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_Hindi_Training_Set.zip" },
 ]
 
 [[downloads]]   # IAM Handwriting Database (FKI group)
