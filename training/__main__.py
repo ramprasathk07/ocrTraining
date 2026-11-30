@@ -31,6 +31,7 @@ import transformers
 from torch.utils.data import SequentialSampler
 from transformers import Trainer, TrainingArguments, set_seed
 from transformers.integrations import WandbCallback
+from transformers.trainer_callback import ProgressCallback
 from transformers.trainer_utils import get_last_checkpoint
 
 import tracking
@@ -55,6 +56,28 @@ class PlannedOrderTrainer(Trainer):
 
     def _get_train_sampler(self) -> SequentialSampler:
         return SequentialSampler(self.train_dataset)
+
+
+BAR_FIELDS = {"loss": "loss", "eval_loss": "dev", "learning_rate": "lr", "grad_norm": "gnorm"}
+
+
+class LossOnBar(ProgressCallback):
+    """The training progress bar also shows the latest loss, dev loss, learning rate, grad norm."""
+
+    def __init__(self):
+        super().__init__()
+        self.latest: dict[str, str] = {}
+
+    def on_log(self, args, state, control, logs=None, **kwargs):
+        super().on_log(args, state, control, logs=logs, **kwargs)
+        if not state.is_world_process_zero or self.training_bar is None:
+            return
+        for key, short in BAR_FIELDS.items():
+            if key in (logs or {}):
+                self.latest[short] = (
+                    f"{logs[key]:.2e}" if key == "learning_rate" else f"{logs[key]:.4f}"
+                )
+        self.training_bar.set_postfix(self.latest, refresh=True)
 
 
 class FinalModelWandbCallback(WandbCallback):
@@ -159,6 +182,8 @@ def train(
         data_collator=partial(collate, pad_id=tokenizer.pad_token_id),
         optimizers=(build_optimizer(model, cfg), None),  # per-group LRs; Trainer adds the schedule
     )
+    trainer.remove_callback(ProgressCallback)
+    trainer.add_callback(LossOnBar())
     if "wandb" in trackers:
         trainer.remove_callback(WandbCallback)
         trainer.add_callback(FinalModelWandbCallback())

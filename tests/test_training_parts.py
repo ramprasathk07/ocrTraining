@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from models.deepseek_ocr.loader import allow_vision_gradients, silence_model_prints
-from training.__main__ import FinalModelWandbCallback
+from training.__main__ import FinalModelWandbCallback, LossOnBar
 from training.config import load_config
 from training.inventory import component_of
 from training.lora import build_optimizer
@@ -53,6 +53,22 @@ def test_model_prints_are_silenced_only_inside_the_model_module(capsys):
     module.forward()
     print("ours")
     assert capsys.readouterr().out == "ours\n"
+
+
+def test_progress_bar_shows_the_latest_train_and_dev_values():
+    from tqdm import tqdm
+    from transformers import TrainerControl, TrainerState
+
+    callback = LossOnBar()
+    callback.training_bar = tqdm(total=10, file=io.StringIO())
+    state, control = TrainerState(), TrainerControl()
+
+    callback.on_log(
+        None, state, control, logs={"loss": 0.5, "grad_norm": 1.25, "learning_rate": 1e-4}
+    )
+    callback.on_log(None, state, control, logs={"eval_loss": 0.75})
+
+    assert callback.training_bar.postfix == "loss=0.5000, lr=1.00e-04, gnorm=1.2500, dev=0.7500"
 
 
 def test_optimizer_gives_each_lora_group_its_learning_rate():
