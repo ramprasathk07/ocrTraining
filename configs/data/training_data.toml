@@ -50,6 +50,53 @@ script = "handwritten"
 level = "word"
 out_dir = "outputs/data/crops/iiit_hw_dev"
 
-# Not configured yet:
+# Not configured yet (each needs its own converter, written against the real archive):
+#   icdar24_hw_{words,lines,regions}: page labels (boxes, reading order, text) -> crops.
+#   iam_{words,lines}: lines.txt / words.txt are not "<image><sep><text>".
+#   gnhk_lines: one JSON per page image.
 #   dohascript: the authors' HF repo has 200 page images and no transcriptions; full set on request.
-#   iam_lines:  lines.txt is not "<image><sep><text>", so it needs its own converter.
+#   Mozhi lines: no public download on ilocr.iiit.ac.in (checked 2026-11-30).
+
+# Official archives: python -m dataEngine --config configs/data/training_data.toml download [--source NAME]
+# Each unpacks into `dest`; dest/provenance.json records URL, SHA-256, size and date. Without a
+# sha256 here the measured one is recorded: copy it in to pin the archive.
+
+[[downloads]]   # https://ilocr.iiit.ac.in/dataset/7/ (sha256 measured 2026-11-26)
+name = "mozhi_hi"
+dest = "downloads/mozhi_hi"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/hindi/akshara/train.zip", sha256 = "448d328722e582a610a0bc33bc4172ca66e4a7a8fb394b61b33d85f1a187113c" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/hindi/akshara/val.zip", sha256 = "32f96203965745955840b6826472c9aae2e1351cc8a51c64c521710a3dcdd12b" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/hindi/akshara/test.zip", sha256 = "95303b5fb3fa2b7f71f3fbf5c48049c31dc2e436e71c84c6a3a25592aa005e8c" },
+]
+
+[[downloads]]   # https://ilocr.iiit.ac.in/dataset/18/ (1.9 GB)
+name = "iiit_hw_dev"
+dest = "downloads/iiit_hw_dev"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/hindi/IIIT-INDIC-HW-WORDS-Devanagari/test.zip" },
+]
+
+[[downloads]]   # https://ilocr.iiit.ac.in/icdar_2024_hwd/dataset.html, Task B page level, Hindi (2.8 GB); test has no labels
+name = "icdar24_hw"
+dest = "downloads/icdar24_hw"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_Hindi_Training_Set.zip" },
+]
+
+[[downloads]]   # IAM Handwriting Database (FKI group)
+name = "iam"
+dest = "downloads/iam"
+licence = "free for non-commercial research, registration required"
+manual = "Register at https://fki.tic.heia-fr.ch/databases/iam-handwriting-database, then download the line images, word images, ASCII transcriptions and the large writer-independent text-line recognition split into downloads/iam/ and unpack them there. Record each archive's sha256sum."
+
+[[downloads]]   # GNHK (GoodNotes); the authors' page goodnotes.com/gnhk is offline (checked 2026-11-30)
+name = "gnhk"
+dest = "downloads/gnhk"
+licence = "CC BY 4.0"
+manual = "Download the authors' 'Paper JSON format (train & test)' Google Drive folder, linked from their last GNHK page (web.archive.org/web/20230331192658/https://www.goodnotes.com/gnhk): https://drive.google.com/drive/folders/1YMdE1cP9ZSUxzwycCbrgQjVN_cy2gIw1 into downloads/gnhk/ and unpack it there. Record each archive's sha256sum."

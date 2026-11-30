@@ -127,6 +127,7 @@ The model's own code needs transformers **4.46.3**, which is pinned. Do not upgr
 
 ```bash
 # 1. Data engine (add --workers N to use N CPU processes)
+python -m dataEngine --config configs/data/training_data.toml download                        # official public archives
 python -m dataEngine --config configs/data/training_data.toml golden                          # validate golden pages
 python -m dataEngine --config configs/data/training_data.toml split                           # lock train/dev/test
 python -m dataEngine --config configs/data/training_data.toml crops --source golden_regions   # region crops
@@ -148,6 +149,32 @@ torchrun --nproc_per_node=N -m evaluation --config configs/stage1/1a_printed.tom
 
 # 6. Merge the best checkpoint; the next sub-stage starts from it
 python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
+```
+
+**New GPU server, Stage 1B** (Linux, one GPU; branch `stage1b-setup`):
+
+```bash
+git clone https://github.com/ramprasathk07/ocrTraining.git && cd ocrTraining && git checkout stage1b-setup
+python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+pip install flash-attn==2.7.3 --no-build-isolation
+cp .env.example .env && nano .env                          # WANDB_API_KEY, WANDB_ENTITY, WANDB_PROJECT
+set -a && source .env && set +a                            # the same keys in this shell, for the wandb CLI
+
+# 1. Official archives -> downloads/<set>/ (+ provenance.json); IAM and GNHK print their manual steps
+python -m dataEngine --config configs/data/training_data.toml download
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source mozhi_hi
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source iiit_hw_dev
+
+# 2. Start checkpoint: 1A step 2500 from W&B (or copy the folder), merged into the base model
+wandb artifact get "$WANDB_ENTITY/$WANDB_PROJECT/model-stage1a_printed:v25" --root outputs/runs/stage1a_printed/checkpoint-2500
+python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
+
+# 3. Once the ICDAR 2024 / IAM / GNHK crops exist (their converters come next)
+python -m training.inventory --config configs/stage1/1b_handwritten.toml   # 10,764,288 trainable
+torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --smoke        # S9: peak memory
+torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --profile 20   # real samples/s
+torchrun --nproc_per_node=1 -m evaluation --config configs/stage1/1b_handwritten.toml --checkpoint start
+torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml   # --resume after a stop
 ```
 
 | Output | Where |

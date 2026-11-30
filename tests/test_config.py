@@ -12,17 +12,28 @@ ENCODER_ATTENTION = [
     for i in range(24)
     for p in "qkvo"
 ]
+ENCODER_MLP = [
+    f"model.qwen2_model.model.model.layers.{i}.mlp.{p}_proj"
+    for i in range(24)
+    for p in ("gate", "up", "down")
+]
 FROZEN = [  # real module names from the OCR-2 inventory
     "model.layers.3.mlp.gate",
     "model.layers.3.mlp.experts.7.gate_proj",
     "model.layers.3.mlp.shared_experts.up_proj",
     "model.layers.0.mlp.gate_proj",
-    "model.qwen2_model.model.model.layers.5.mlp.up_proj",
     "model.sam_model.blocks.0.attn.qkv",
     "model.sam_model.net_3",
     "model.projector.layers",
     "lm_head",
 ]
+ATTENTION = DECODER_ATTENTION + ENCODER_ATTENTION
+# what each Stage 1 config adapts, and the encoder group's (rank, alpha)
+LORA = {
+    "1a_printed": (ATTENTION, (8, 16)),
+    "1b_handwritten": (ATTENTION + ENCODER_MLP, (16, 32)),  # handwriting: more on the vision side
+    "1c_joint": (ATTENTION, (8, 16)),
+}
 
 
 def test_three_stage1_configs_exist():
@@ -30,20 +41,18 @@ def test_three_stage1_configs_exist():
 
 
 @pytest.mark.parametrize("path", STAGE1, ids=lambda p: p.stem)
-def test_stage1_lora_targets_encoder_and_decoder_attention_only(path):
+def test_stage1_lora_targets(path):
     cfg = load_config(path)
+    targets, encoder_rank = LORA[path.stem]
     target = re.compile(cfg.lora.target_modules)
-    assert all(target.fullmatch(n) for n in DECODER_ATTENTION + ENCODER_ATTENTION)
-    assert len(DECODER_ATTENTION + ENCODER_ATTENTION) == 144
-    assert not any(target.fullmatch(n) for n in FROZEN)
+    assert {n for n in ATTENTION + ENCODER_MLP + FROZEN if target.fullmatch(n)} == set(targets)
 
     (encoder,) = cfg.lora.groups
-    assert (encoder.r, encoder.alpha, encoder.learning_rate) == (8, 16, 5e-5)
+    assert (encoder.r, encoder.alpha, encoder.learning_rate) == (*encoder_rank, 5e-5)
     assert (cfg.lora.r, cfg.lora.alpha, cfg.train.learning_rate) == (16, 32, 1e-4)
     # PEFT matches rank_pattern keys as a name suffix: r".*\.{key}$"
     suffix = re.compile(rf".*\.{encoder.pattern}$")
-    assert all(suffix.match(n) for n in ENCODER_ATTENTION)
-    assert not any(suffix.match(n) for n in DECODER_ATTENTION)
+    assert {n for n in targets if suffix.match(n)} == {n for n in targets if "qwen2_model" in n}
 
 
 def test_stages_chain_from_each_other():
@@ -58,7 +67,8 @@ def test_stages_chain_from_each_other():
     for c in configs:
         if c.stage.starts_from != "base":
             parent = by_id[c.stage.starts_from]
-            assert c.model.name_or_path == (parent.train.output_dir / "merged").as_posix()
+            start = Path(c.model.name_or_path)  # <run>/merged or <run>/checkpoint-N/merged
+            assert start.name == "merged" and start.is_relative_to(parent.train.output_dir)
     assert by_id["1A"].model.name_or_path == "deepseek-ai/DeepSeek-OCR-2"
 
 

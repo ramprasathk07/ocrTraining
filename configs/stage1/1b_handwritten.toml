@@ -1,38 +1,39 @@
-# Stage 1B — handwritten Hindi + English (docs/stages/stage-1-script-adaptation.md)
-# Starts from the best 1A checkpoint, merged, and trains a separate handwriting adapter on it.
-#   python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/<best checkpoint>
-#   (or use outputs/runs/stage1a_printed/merged, written at the end of 1A)
+# Stage 1B — handwritten Hindi + English, with printed Hindi replay (docs/stages/stage-1-script-adaptation.md)
+# Starts from the best 1A checkpoint, merged, and trains a separate adapter on it:
+#   python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
+#   python -m training.inventory --config configs/stage1/1b_handwritten.toml      # 10,764,288 trainable
+#   torchrun --nproc_per_node=1 -m training   --config configs/stage1/1b_handwritten.toml --smoke
 #   torchrun --nproc_per_node=N -m training   --config configs/stage1/1b_handwritten.toml
 #   torchrun --nproc_per_node=N -m evaluation --config configs/stage1/1b_handwritten.toml \
-#       --checkpoint start --checkpoint outputs/runs/stage1b_handwritten/merged
+#       --checkpoint start --checkpoint outputs/runs/stage1b_handwritten/checkpoint-N
 
 name = "stage1b_handwritten"
 
 [stage]
 id = "1B"
-description = "handwritten Hindi + English crops, separate adapter on 1A"
+description = "handwritten Hindi + English words, lines and regions, printed Hindi replay"
 starts_from = "1A"   # [model].name_or_path is its merged output ("base" = original OCR-2)
 
-[model]   # start: 1A merged. `revision` is ignored for local folders and kept for provenance.
-name_or_path = "outputs/runs/stage1a_printed/merged"
+[model]   # start: 1A checkpoint-2500, merged. `revision` is ignored for local folders and kept for provenance.
+name_or_path = "outputs/runs/stage1a_printed/checkpoint-2500/merged"
 revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
 attn_implementation = "flash_attention_2"
 
-[image]
+[image]   # words: one 768 view (stretched), as in 1A; line and region sources set their own below
 base_size = 1024
 image_size = 768
 crop_mode = false
 
-[lora]   # fresh adapter, same targets as 1A
+[lora]   # fresh adapter: decoder attention r16 (as 1A) + DeepEncoder V2 attention and MLP
 r = 16
 alpha = 32
 dropout = 0.05
-target_modules = 'model\.(layers|qwen2_model\.model\.model\.layers)\.\d+\.self_attn\.[qkvo]_proj'
+target_modules = 'model\.(layers\.\d+\.self_attn\.[qkvo]_proj|qwen2_model\.model\.model\.layers\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj))'
 
-[[lora.groups]]
+[[lora.groups]]   # DeepEncoder V2: handwriting is a visual shift, so more rank than 1A; same LR
 pattern = 'qwen2_model\..*'
-r = 8
-alpha = 16
+r = 16
+alpha = 32
 learning_rate = 5e-5
 
 [train]
@@ -40,100 +41,170 @@ output_dir = "outputs/runs/stage1b_handwritten"
 prompts_dir = "report/prompts/training"   # training prompt registry
 seed = 1234
 global_batch_size = 64
-per_device_batch_size = 8
+per_device_batch_size = 16   # regions at 1024 are the longest samples: raise only if smoke S9 allows
 learning_rate = 1e-4
 weight_decay = 0.01
 warmup_ratio = 0.03
 lr_scheduler = "cosine"
 max_grad_norm = 1.0
 gradient_checkpointing = true
-logging_steps = 50
-save_steps = 1000
-eval_steps = 1000
+logging_steps = 10
+save_steps = 250
+eval_steps = 500
 
-[data]
+[data]   # 150K × 2 = 300K samples, ~4,690 steps at batch 64
 epoch_size = 150000
 num_epochs = 2
 dev_size = 2000
 max_target_tokens = 1536
 num_workers = 8
 
-[[data.phases]]   # epoch-1 curriculum: words, then words + lines
-fraction = 0.5
+[[data.phases]]   # epoch-1 curriculum: words, then everything
+fraction = 0.3
 levels = ["word"]
 
 [[data.phases]]
-fraction = 0.5
-levels = ["word", "line"]
+fraction = 0.7
+levels = ["word", "line", "region"]
 
-# Official downloads only (convert each first; see configs/data/training_data.toml)
-[[data.sources]]   # handwritten Hindi words, IIIT-H CVIT
+# Hindi handwritten 60% (official downloads only; convert each first, configs/data/training_data.toml)
+[[data.sources]]   # cut from ICDAR 2024 HWD pages
+name = "icdar24_hw_words"
+path = "outputs/data/crops/icdar24_hw_words"
+share = 0.20
+task = "crop_ocr"
+
+[[data.sources]]
+name = "icdar24_hw_lines"
+path = "outputs/data/crops/icdar24_hw_lines"
+share = 0.18
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }   # padded: keeps the aspect ratio
+
+[[data.sources]]   # 3-6 consecutive lines
+name = "icdar24_hw_regions"
+path = "outputs/data/crops/icdar24_hw_regions"
+share = 0.07
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
-share = 0.50
+share = 0.15
 task = "crop_ocr"
 
-[[data.sources]]   # handwritten Hindi lines, the authors' release
-name = "dohascript"
-path = "outputs/data/crops/dohascript"
-share = 0.25
+# English handwritten 22%
+[[data.sources]]   # IAM (FKI group, non-commercial research licence)
+name = "iam_words"
+path = "outputs/data/crops/iam_words"
+share = 0.10
 task = "crop_ocr"
 
-[[data.sources]]   # handwritten English lines, IAM (FKI group, non-commercial research licence)
+[[data.sources]]
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
-share = 0.25
+share = 0.06
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[data.sources]]   # GNHK (GoodNotes, CC BY 4.0), phone photos
+name = "gnhk_lines"
+path = "outputs/data/crops/gnhk_lines"
+share = 0.06
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+# Printed Hindi 18%: keeps 1A's reading (Mozhi lines have no public download, so words only)
+[[data.sources]]
+name = "mozhi_hi"
+path = "outputs/data/crops/mozhi_hi"
+share = 0.18
 task = "crop_ocr"
 
-[smoke]
-path = "outputs/data/crops/golden_regions"
+[smoke]   # the longest samples, so S9 measures the worst-case memory
+path = "outputs/data/crops/icdar24_hw_regions"
 task = "crop_ocr"
 samples = 8
 steps = 30
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
-[eval]   # same suite as 1A and 1C
+[eval]   # each source in its training image mode; sources not converted yet are skipped
 output_dir = "outputs/runs/stage1b_handwritten/eval"
 report_dir = "report/stage1b_handwritten"
 prompts_dir = "report/prompts/eval"   # eval prompt registry + leaderboard
 no_repeat_ngram_size = 35
 seed = 1234
 
-[[eval.sources]]
+[[eval.sources]]   # paragraphs: padded 1024, not stretched
 name = "golden_regions"
 path = "outputs/data/crops/golden_regions"
 task = "crop_ocr"
 limit = 2000
 max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[eval.sources]]
-name = "mozhi_hi"
-path = "outputs/data/crops/mozhi_hi"
+name = "icdar24_hw_words"
+path = "outputs/data/crops/icdar24_hw_words"
 task = "crop_ocr"
-limit = 2000
+limit = 500
 max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_hw_lines"
+path = "outputs/data/crops/icdar24_hw_lines"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "icdar24_hw_regions"
+path = "outputs/data/crops/icdar24_hw_regions"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[eval.sources]]
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
 task = "crop_ocr"
-limit = 2000
+limit = 500
 max_new_tokens = 1536
 
 [[eval.sources]]
-name = "dohascript"
-path = "outputs/data/crops/dohascript"
+name = "iam_words"
+path = "outputs/data/crops/iam_words"
 task = "crop_ocr"
-limit = 2000
+limit = 500
 max_new_tokens = 1536
 
 [[eval.sources]]
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
 task = "crop_ocr"
-limit = 2000
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "gnhk_lines"
+path = "outputs/data/crops/gnhk_lines"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "mozhi_hi"
+path = "outputs/data/crops/mozhi_hi"
+task = "crop_ocr"
+limit = 500
 max_new_tokens = 1536
 
-# Gates vs the first --checkpoint (here: start = 1A merged). Proposed values.
+# Gates vs the first --checkpoint (here: start = 1A merged).
 [[eval.gates]]   # handwritten Hindi must improve clearly
 group = "script=handwritten|lang=hi"
 metric = "cer"
@@ -144,7 +215,6 @@ group = "script=printed"
 metric = "cer"
 max_absolute_change = 0.005
 
-[[eval.gates]]
-group = "source=golden_regions"
-metric = "cer"
-max_absolute_change = 0.005
+# Golden regions: their CER is above 100% (length errors), so it is no gate. After the first
+# `--checkpoint start` eval, add: group "source=golden_regions", metric "one_minus_ned",
+# min_value = start's value - 0.005.

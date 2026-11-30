@@ -1,10 +1,12 @@
 """Data engine CLI.
 
+    python -m dataEngine --config configs/data/training_data.toml download [--source NAME]
     python -m dataEngine --config configs/data/training_data.toml golden [--workers N]
     python -m dataEngine --config configs/data/training_data.toml split
     python -m dataEngine --config configs/data/training_data.toml crops --source NAME [--workers N]
 
-Steps run in that order: validated golden page records → locked splits → crop records per source.
+Steps run in that order: official archives (all, or one) → validated golden page records → locked
+splits → crop records per source.
 """
 
 import argparse
@@ -16,6 +18,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
+from dataEngine.download import download
 from dataEngine.golden import convert_document
 from dataEngine.parallel import parallel_map
 from dataEngine.records import PageRecord, read_pages, write_jsonl
@@ -118,21 +121,32 @@ def run_crops(cfg: dict, name: str, workers: int) -> None:
     log.info("crops %s: %d records -> %s", name, count, out_dir)
 
 
+def run_download(cfg: dict, name: str | None) -> None:
+    entries = {d["name"]: d for d in cfg["downloads"]}
+    if name and name not in entries:
+        raise SystemExit(f"unknown download {name!r}; configured: {sorted(entries)}")
+    pending = [n for n in ([name] if name else entries) if not download(entries[n])]
+    if pending:
+        raise SystemExit(f"manual downloads still needed: {pending} (instructions above)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="python -m dataEngine", description=__doc__.split("\n\n")[0]
     )
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=1, help="CPU worker processes")
-    parser.add_argument("step", choices=["golden", "split", "crops"])
-    parser.add_argument("--source", help="source name (crops step)")
+    parser.add_argument("step", choices=["download", "golden", "split", "crops"])
+    parser.add_argument("--source", help="source name (crops; optional for download)")
     args = parser.parse_args()
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
 
-    if args.step == "golden":
+    if args.step == "download":
+        run_download(cfg, args.source)
+    elif args.step == "golden":
         run_golden(cfg, args.workers)
     elif args.step == "split":
         run_split(cfg)

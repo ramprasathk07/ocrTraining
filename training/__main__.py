@@ -30,6 +30,7 @@ import torch
 import transformers
 from torch.utils.data import SequentialSampler
 from transformers import Trainer, TrainingArguments, set_seed
+from transformers.integrations import WandbCallback
 from transformers.trainer_utils import get_last_checkpoint
 
 import tracking
@@ -54,6 +55,21 @@ class PlannedOrderTrainer(Trainer):
 
     def _get_train_sampler(self) -> SequentialSampler:
         return SequentialSampler(self.train_dataset)
+
+
+class FinalModelWandbCallback(WandbCallback):
+    """W&B logging whose end-of-run model upload works with eval_strategy="steps".
+
+    transformers 4.46.3 uploads the final model through a new Trainer built without an
+    eval_dataset, which raises when eval_strategy is "steps" (the run then ends "failed").
+    """
+
+    def on_train_end(self, args, state, control, **kwargs):
+        strategy, args.eval_strategy = args.eval_strategy, "no"
+        try:
+            super().on_train_end(args, state, control, **kwargs)
+        finally:
+            args.eval_strategy = strategy
 
 
 def _code_version() -> str:
@@ -143,6 +159,9 @@ def train(
         data_collator=partial(collate, pad_id=tokenizer.pad_token_id),
         optimizers=(build_optimizer(model, cfg), None),  # per-group LRs; Trainer adds the schedule
     )
+    if "wandb" in trackers:
+        trainer.remove_callback(WandbCallback)
+        trainer.add_callback(FinalModelWandbCallback())
     if profiling:
         label_modules(model)
         trainer.add_callback(ProfileSteps(profile_steps, cfg.train.output_dir / "profile"))

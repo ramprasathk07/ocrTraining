@@ -3,6 +3,7 @@
 Turns raw data (golden pages, official public datasets) into validated **records**, and defines the **tasks** that turn a record into one training or evaluation sample. It has no model code and needs no GPU.
 
 ```bash
+python -m dataEngine --config configs/data/training_data.toml download [--source NAME]   # 0. official public archives
 python -m dataEngine --config configs/data/training_data.toml golden                 # 1. golden pages → page records
 python -m dataEngine --config configs/data/training_data.toml split                  # 2. lock train/dev/test
 python -m dataEngine --config configs/data/training_data.toml --workers 8 crops --source NAME   # 3. crop records
@@ -14,7 +15,8 @@ Run the steps in that order. `--workers N` uses N CPU processes and gives the sa
 
 | File | Does |
 |---|---|
-| `__main__.py` | the CLI: `golden`, `split`, `crops` steps |
+| `__main__.py` | the CLI: `download`, `golden`, `split`, `crops` steps |
+| `download.py` | `[[downloads]]` archives → `downloads/<set>/`: fetch, check SHA-256, unpack, write `provenance.json` (URL, SHA-256, size, date); sets behind a registration print their manual step |
 | `golden.py` | reads one golden page folder → `PageRecord`; validation (boxes, labels, statuses, UTF-8); `parse_group` |
 | `splits.py` | splits by writer group, so one writer's handwriting never appears in both train and test; writes once, refuses to overwrite |
 | `records.py` | `PageRecord`, `Block`, `CropRecord`; JSONL read/write; allowed `SPLITS`, `SCRIPTS`, `LEVELS` |

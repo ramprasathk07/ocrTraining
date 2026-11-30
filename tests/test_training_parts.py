@@ -1,3 +1,5 @@
+import contextlib
+import io
 import sys
 import types
 from pathlib import Path
@@ -6,6 +8,7 @@ import pytest
 import torch
 
 from models.deepseek_ocr.loader import allow_vision_gradients
+from training.__main__ import FinalModelWandbCallback
 from training.config import load_config
 from training.inventory import component_of
 from training.lora import build_optimizer
@@ -77,3 +80,30 @@ def test_optimizer_refuses_a_group_that_matches_nothing():
 )
 def test_component_of(name, component):
     assert component_of(name) == component
+
+
+def test_wandb_final_model_upload_survives_eval_strategy_steps(repo_tmp, monkeypatch):
+    pytest.importorskip("wandb")
+    from transformers import TrainerControl, TrainerState, TrainingArguments
+
+    monkeypatch.setenv("WANDB_LOG_MODEL", "checkpoint")
+    uploaded = []
+    callback = FinalModelWandbCallback()
+    callback._initialized = True
+    callback._wandb = types.SimpleNamespace(  # stands in for the wandb module: nothing is sent
+        summary={},
+        Artifact=lambda name, type, metadata: types.SimpleNamespace(
+            new_file=lambda name, mode: contextlib.nullcontext(io.BytesIO())
+        ),
+        run=types.SimpleNamespace(
+            id="x", name="x", log_artifact=lambda artifact, aliases: uploaded.append(aliases)
+        ),
+    )
+    args = TrainingArguments(
+        output_dir=str(repo_tmp), eval_strategy="steps", report_to=[], use_cpu=True
+    )
+
+    callback.on_train_end(args, TrainerState(), TrainerControl(), model=torch.nn.Linear(2, 2))
+
+    assert uploaded == [["final_model"]]
+    assert args.eval_strategy == "steps"  # restored for anything that runs after
