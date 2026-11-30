@@ -35,6 +35,16 @@ def test_download_unpacks_records_provenance_and_skips_on_rerun(repo_tmp):
     assert download(_entry(dest, url))
 
 
+def test_download_keeps_a_file_that_is_not_an_archive(repo_tmp):
+    source = repo_tmp / "train.parquet"
+    source.write_bytes(b"PAR1 not an archive")
+    dest = repo_tmp / "dest"
+
+    assert download(_entry(dest, source.resolve().as_uri()))
+
+    assert (dest / "train.parquet").read_bytes() == b"PAR1 not an archive"
+
+
 def test_download_refuses_a_wrong_sha256(repo_tmp):
     url = _archive(repo_tmp / "val.zip", "val/val_gt.txt", "x")
     dest = repo_tmp / "dest"

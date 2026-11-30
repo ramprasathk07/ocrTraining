@@ -8,7 +8,7 @@ from PIL import Image
 
 from dataEngine.golden import convert_document
 from dataEngine.records import read_crops, write_jsonl
-from dataEngine.sources import golden_regions, icdar24, labelled_folder
+from dataEngine.sources import golden_regions, iam_parquet, icdar24, labelled_folder
 from dataEngine.splits import assign_splits, write_splits
 from dataEngine.tasks import FREE_OCR_PROMPT, crop_ocr
 from dataEngine.text import normalize_text
@@ -161,3 +161,42 @@ def test_page_split_is_stable_and_near_its_fractions():
     assert splits == [icdar24.page_split(str(i), 0.05, 0.05) for i in range(4000)]
     assert 0.04 < splits.count("dev") / 4000 < 0.06
     assert 0.04 < splits.count("test") / 4000 < 0.06
+
+
+@pytest.mark.parametrize(
+    ("tokenized", "text"),
+    [
+        ("part . The rest were well chosen ,", "part. The rest were well chosen,"),
+        ("testily : ' My wife ( or so ) ?", "testily: ' My wife (or so)?"),
+        ('Tears ... Plus " The Key . "', 'Tears... Plus " The Key. "'),  # quotes stay as given
+        ("of Nestle's 15,416", "of Nestle's 15,416"),
+    ],
+)
+def test_iam_detokenize(tokenized, text):
+    assert iam_parquet.detokenize(tokenized) == text
+
+
+def test_iam_parquet_converts_rows_and_reports_bad_ones(repo_tmp):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    jpeg = repo_tmp / "line.jpg"
+    Image.new("L", (40, 8), 255).save(jpeg)
+    images = [{"bytes": jpeg.read_bytes(), "path": None}, {"bytes": b"not an image", "path": None}]
+    table = pa.table({"text": ["part . The", "lost"], "image": images})
+    pq.write_table(table, repo_tmp / "train.parquet")
+    source = {
+        "name": "iam_lines",
+        "files": {"train": str(repo_tmp / "train.parquet")},
+        "langs": ["en"],
+        "script": "handwritten",
+        "level": "line",
+    }
+    out = repo_tmp / "crops"
+
+    with pytest.raises(ValueError, match="1 invalid rows"):
+        iam_parquet.convert(source, out, workers=1)
+    assert iam_parquet.convert({**source, "drop_invalid": True}, out, workers=1) == 1
+
+    (record,) = read_crops(out)
+    assert (record.id, record.split, record.text) == ("iam_lines/train/00001", "train", "part. The")
+    assert Image.open(out / record.image).size == (40, 8)

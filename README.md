@@ -160,13 +160,14 @@ pip install flash-attn==2.7.3 --no-build-isolation
 cp .env.example .env && nano .env                          # WANDB_API_KEY, WANDB_ENTITY, WANDB_PROJECT
 set -a && source .env && set +a                            # the same keys in this shell, for the wandb CLI
 
-# 1. Official archives -> downloads/<set>/ (+ provenance.json); IAM and GNHK print their manual steps
+# 1. Dataset files -> downloads/<set>/ (+ provenance.json); GNHK prints its manual step
 python -m dataEngine --config configs/data/training_data.toml download
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source mozhi_hi
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source iiit_hw_dev
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_words
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_lines
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_pages
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source iam_lines
 
 # 2. Start checkpoint: 1A step 2500 from W&B (or copy the folder), merged into the base model
 wandb artifact get "$WANDB_ENTITY/$WANDB_PROJECT/model-stage1a_printed:v25" --root outputs/runs/stage1a_printed/checkpoint-2500
@@ -175,7 +176,7 @@ python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/
 # 3. 1B logs to its own W&B project (training + evals); MLFLOW_TRACKING_URI stays empty without a server
 sed -i 's/^WANDB_PROJECT=.*/WANDB_PROJECT=hindi-doc-ocr-stage1b/' .env && set -a && source .env && set +a
 
-# 4. Once the IAM / GNHK crops exist (their converters come next)
+# 4. Check, smoke test, baseline, train
 python -m training.inventory --config configs/stage1/1b_handwritten.toml   # 10,764,288 trainable
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --smoke        # S9: peak memory
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --profile 20   # real samples/s

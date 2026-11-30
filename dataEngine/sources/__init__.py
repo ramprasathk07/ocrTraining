@@ -5,10 +5,11 @@ A converter is `convert(source: dict, out_dir: Path, workers: int) -> int` (reco
 Add a dataset = reuse a converter through config, or write one function and register it here.
 """
 
-from dataEngine.sources import golden_regions, icdar24, labelled_folder
+from dataEngine.sources import golden_regions, iam_parquet, icdar24, labelled_folder
 
 CONVERTERS = {
     "golden_regions": golden_regions.convert,
+    "iam_parquet": iam_parquet.convert,
     "icdar24": icdar24.convert,
     "labelled_folder": labelled_folder.convert,
 }

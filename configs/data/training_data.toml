@@ -92,11 +92,24 @@ langs = ["hi"]
 script = "handwritten"
 out_dir = "outputs/data/crops/icdar24_hw_pages"
 
+[[sources]]   # IAM handwritten English lines (Teklia's Parquet), writer-independent split 6,482 / 976 / 2,915
+name = "iam_lines"
+converter = "iam_parquet"
+files = { train = "downloads/iam_lines/train.parquet", dev = "downloads/iam_lines/validation.parquet", test = "downloads/iam_lines/test.parquet" }
+langs = ["en"]
+script = "handwritten"
+level = "line"
+out_dir = "outputs/data/crops/iam_lines"
+
 # Not configured yet (each needs its own converter, written against the real archive):
-#   iam_{words,lines}: lines.txt / words.txt are not "<image><sep><text>".
-#   gnhk_lines: one JSON per page image.
+#   gnhk_lines: one JSON per page image (the authors' Drive folder; see [[downloads]] gnhk).
+#   iam_words: official FKI release only (registration); Teklia publishes lines only.
+#   calam: 8,800 handwritten + 4,160 printed Hindi lines (MNIT); signed agreement form required,
+#          github.com/CalamDataset/Calam-Devanagari-database. Its free part is isolated characters.
+#   ICDAR 2025 Indic HDR: every archive link on its dataset page returns 404 (checked 2026-11-30).
 #   dohascript: the authors' HF repo has 200 page images and no transcriptions; full set on request.
 #   Mozhi lines: no public download on ilocr.iiit.ac.in (checked 2026-11-30).
+# Not used: huggingface.co/datasets/c3rl/IIIT-INDIC-HW-WORDS-Hindi is a copy of iiit_hw_dev.
 
 # Official archives: python -m dataEngine --config configs/data/training_data.toml download [--source NAME]
 # Each unpacks into `dest`; dest/provenance.json records URL, SHA-256, size and date. Without a
@@ -139,11 +152,15 @@ archives = [
     { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_Hindi_Training_Set.zip" },
 ]
 
-[[downloads]]   # IAM Handwriting Database (FKI group)
-name = "iam"
-dest = "downloads/iam"
-licence = "free for non-commercial research, registration required"
-manual = "Register at https://fki.tic.heia-fr.ch/databases/iam-handwriting-database, then download the line images, word images, ASCII transcriptions and the large writer-independent text-line recognition split into downloads/iam/ and unpack them there. Record each archive's sha256sum."
+[[downloads]]   # IAM lines, Teklia's re-upload of the FKI release (approved exception, 2026-11-30); pinned repo revision
+name = "iam_lines"
+dest = "downloads/iam_lines"
+licence = "IAM terms: free for non-commercial research (the repo's MIT tag is Teklia's)"
+archives = [
+    { url = "https://huggingface.co/datasets/Teklia/IAM-line/resolve/fbdad97500ce54635c0d1ba306bf535cb40656cf/data/train.parquet", sha256 = "c9a8f3192f1ac13c54bd900b3e9dcfa9351060b852b0a95e4dff1cf7dd713c89" },
+    { url = "https://huggingface.co/datasets/Teklia/IAM-line/resolve/fbdad97500ce54635c0d1ba306bf535cb40656cf/data/validation.parquet", sha256 = "2d197f94c94fe27a8279a3c4e79e3f84cff7afdff2cf617110976595962f6fab" },
+    { url = "https://huggingface.co/datasets/Teklia/IAM-line/resolve/fbdad97500ce54635c0d1ba306bf535cb40656cf/data/test.parquet", sha256 = "589e05a7db328287d380f33ebc566ebba43baf9f879eb7e102b2706a4212f61b" },
+]
 
 [[downloads]]   # GNHK (GoodNotes); the authors' page goodnotes.com/gnhk is offline (checked 2026-11-30)
 name = "gnhk"

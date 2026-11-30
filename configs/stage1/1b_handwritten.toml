@@ -67,17 +67,18 @@ levels = ["word"]
 fraction = 0.7
 levels = ["word", "line", "region"]
 
-# Hindi handwritten 60% (official downloads only; convert each first, configs/data/training_data.toml)
-[[data.sources]]   # ICDAR 2024 HWD word crops
+# Hindi handwritten 75.5% (convert each source first: configs/data/training_data.toml).
+# Passes over train at 300K: words 0.97, lines 2.0, pages 2.8, IIIT-HW 1.07, IAM 3.0, Mozhi 0.68.
+[[data.sources]]   # ICDAR 2024 HWD word crops (77,340 train)
 name = "icdar24_hw_words"
 path = "outputs/data/crops/icdar24_hw_words"
-share = 0.22
+share = 0.25
 task = "crop_ocr"
 
-[[data.sources]]   # stitched from one page's consecutive ICDAR words (no real line boxes exist)
+[[data.sources]]   # stitched from one page's consecutive ICDAR words (33,602 train; no real line boxes)
 name = "icdar24_hw_lines"
 path = "outputs/data/crops/icdar24_hw_lines"
-share = 0.15
+share = 0.225
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }   # padded: keeps the aspect ratio
 
@@ -88,30 +89,17 @@ share = 0.03
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
-[[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers
+[[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers (69,853 train)
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
-share = 0.20
+share = 0.25
 task = "crop_ocr"
 
-# English handwritten 22%
-[[data.sources]]   # IAM (FKI group, non-commercial research licence)
-name = "iam_words"
-path = "outputs/data/crops/iam_words"
-share = 0.10
-task = "crop_ocr"
-
-[[data.sources]]
+# English handwritten 6.5%: IAM lines only (3 passes is the cap); GNHK adds 6% once it is downloaded
+[[data.sources]]   # IAM lines, Teklia's Parquet (6,482 train), non-commercial research licence
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
-share = 0.06
-task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
-
-[[data.sources]]   # GNHK (GoodNotes, CC BY 4.0), phone photos
-name = "gnhk_lines"
-path = "outputs/data/crops/gnhk_lines"
-share = 0.06
+share = 0.065
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
@@ -175,23 +163,8 @@ limit = 500
 max_new_tokens = 1536
 
 [[eval.sources]]
-name = "iam_words"
-path = "outputs/data/crops/iam_words"
-task = "crop_ocr"
-limit = 500
-max_new_tokens = 1536
-
-[[eval.sources]]
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
-task = "crop_ocr"
-limit = 500
-max_new_tokens = 1536
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
-
-[[eval.sources]]
-name = "gnhk_lines"
-path = "outputs/data/crops/gnhk_lines"
 task = "crop_ocr"
 limit = 500
 max_new_tokens = 1536

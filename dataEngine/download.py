@@ -1,10 +1,11 @@
-"""Official dataset archives → their `dest` folder: fetch, check SHA-256, unpack, record provenance.
+"""Official dataset files → their `dest` folder: fetch, check SHA-256, unpack, record provenance.
 
 Each `[[downloads]]` block in configs/data/training_data.toml is one dataset:
     name, dest, licence, and either `archives` (list of {url, sha256?}) or `manual` (instructions
     for sets behind a registration or a host we cannot script).
-dest/provenance.json lists every unpacked archive with its URL, SHA-256, size and date (plan rule:
-record them at download). An archive already listed there is skipped, so a rerun is safe.
+Archives (zip, tar, ...) are unpacked and deleted; other files (e.g. Parquet) are kept as they are.
+dest/provenance.json lists every file with its URL, SHA-256, size and date (plan rule: record them
+at download). A file already listed there is skipped, so a rerun is safe.
 A configured sha256 must match; without one, the measured value is recorded for the config.
 """
 
@@ -38,6 +39,12 @@ def _fetch(url: str, path: Path) -> tuple[str, int]:
     return digest.hexdigest(), size
 
 
+def _is_archive(path: Path) -> bool:
+    return any(
+        path.name.endswith(ext) for _, exts, _ in shutil.get_unpack_formats() for ext in exts
+    )
+
+
 def download(entry: dict) -> bool:
     """Fetch and unpack one dataset. False when it needs a manual step that is not done yet."""
     dest = Path(entry["dest"])
@@ -56,7 +63,7 @@ def download(entry: dict) -> bool:
     for archive in entry["archives"]:
         url = archive["url"]
         if url in done:
-            log.info("%s: already unpacked %s", entry["name"], url)
+            log.info("%s: already have %s", entry["name"], url)
             continue
         path = dest / Path(urlparse(url).path).name
         log.info("%s: downloading %s", entry["name"], url)
@@ -64,8 +71,9 @@ def download(entry: dict) -> bool:
         if archive.get("sha256", sha256) != sha256:
             path.unlink()
             raise SystemExit(f"{url}: SHA-256 {sha256} != configured {archive['sha256']}")
-        shutil.unpack_archive(path, dest)
-        path.unlink()  # unpacked; the archive itself is not needed again
+        if _is_archive(path):
+            shutil.unpack_archive(path, dest)
+            path.unlink()  # unpacked; the archive itself is not needed again
         provenance.append(
             {
                 "url": url,
@@ -76,5 +84,5 @@ def download(entry: dict) -> bool:
             }
         )
         provenance_path.write_text(json.dumps(provenance, indent=2), encoding="utf-8")
-        log.info("%s: unpacked %s (sha256 %s)", entry["name"], path.name, sha256)
+        log.info("%s: got %s (sha256 %s)", entry["name"], path.name, sha256)
     return True
