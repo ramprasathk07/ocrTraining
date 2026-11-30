@@ -172,13 +172,19 @@ python -m dataEngine --config configs/data/training_data.toml --workers $(nproc)
 wandb artifact get "$WANDB_ENTITY/$WANDB_PROJECT/model-stage1a_printed:v25" --root outputs/runs/stage1a_printed/checkpoint-2500
 python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
 
-# 3. Once the IAM / GNHK crops exist (their converters come next)
+# 3. 1B logs to its own W&B project (training + evals); MLFLOW_TRACKING_URI stays empty without a server
+sed -i 's/^WANDB_PROJECT=.*/WANDB_PROJECT=hindi-doc-ocr-stage1b/' .env && set -a && source .env && set +a
+
+# 4. Once the IAM / GNHK crops exist (their converters come next)
 python -m training.inventory --config configs/stage1/1b_handwritten.toml   # 10,764,288 trainable
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --smoke        # S9: peak memory
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --profile 20   # real samples/s
 torchrun --nproc_per_node=1 -m evaluation --config configs/stage1/1b_handwritten.toml --checkpoint start
-torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml   # --resume after a stop
+# a fixed run id keeps one W&B run across restarts; after a stop, rerun with --resume added
+WANDB_RUN_ID=stage1b-handwritten-ada-20261201 WANDB_RESUME=allow nohup torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml > stage1b_train.log 2>&1 &
 ```
+
+Checkpoints every 250 steps (~19 in all, ~130 MB each, all kept and uploaded to W&B when `WANDB_LOG_MODEL=checkpoint`); dev loss every 500.
 
 | Output | Where |
 |---|---|
