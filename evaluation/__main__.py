@@ -31,9 +31,11 @@ from pathlib import Path
 import torch
 from accelerate import PartialState
 from accelerate.utils import gather_object
+from tqdm import tqdm
 
 import tracking
 from dataEngine.tasks import get_task, page_blocks, read_split
+from evaluation.metrics import cer
 from evaluation.prompts import drift_warnings, prompts_used, record_run
 from evaluation.report import biggest_changes, check_gate, markdown_report, score, validate_gates
 from models.deepseek_ocr.generate import generate_text
@@ -135,12 +137,16 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
     tokenizer = load_tokenizer(model_cfg)
     model = load_model(model_cfg, adapter).to(state.device).eval()
     no_repeat = raw["eval"]["no_repeat_ngram_size"]
-    predictions, started = [], time.perf_counter()
+    predictions = []
+    totals: dict[str, list[float]] = {}  # source -> [edits, reference characters]: live CER only
+    desc = label(checkpoint)
+    if state.num_processes > 1:
+        desc += f" (rank 0 of {state.num_processes})"
     with state.split_between_processes(items) as shard:
-        for done, item in enumerate(shard):
-            if done % 10 == 0:
-                elapsed = time.perf_counter() - started
-                log.info("%s: %d/%d items, %.0fs", label(checkpoint), done, len(shard), elapsed)
+        bar = tqdm(
+            shard, desc=desc, unit="item", dynamic_ncols=True, disable=not state.is_main_process
+        )
+        for item in bar:
             item_start = time.perf_counter()
             text, finished = generate_text(
                 model,
@@ -155,6 +161,12 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
             predictions.append(
                 {**item, "prediction": text, "finished": finished, "seconds": seconds}
             )
+            source = totals.setdefault(item["source"], [0.0, 0])
+            if item["target"]:  # cer() is undefined for an empty reference
+                source[0] += cer([(item["target"], text)]) * len(item["target"])
+                source[1] += len(item["target"])
+            live = f"CER {source[0] / source[1]:.1%}" if source[1] else "CER -"
+            bar.set_postfix_str(f"{item['source']} {live} | {seconds:.1f} s/item")
     predictions = gather_object(predictions)
     del model
     if torch.cuda.is_available():

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from models.deepseek_ocr.loader import allow_vision_gradients
+from models.deepseek_ocr.loader import allow_vision_gradients, silence_model_prints
 from training.__main__ import FinalModelWandbCallback
 from training.config import load_config
 from training.inventory import component_of
@@ -40,6 +40,19 @@ def test_vision_gradient_fix_lets_encoder_learn():
     assert outer.model.encoder.weight.grad is not None
     with torch.no_grad():  # an outer no_grad (evaluation) still holds
         assert not outer.model(x).requires_grad
+
+
+def test_model_prints_are_silenced_only_inside_the_model_module(capsys):
+    module = types.ModuleType("fake_printing_modeling")
+    exec("def forward():\n    print('BASE: ', (1, 256, 1280))\n", module.__dict__)
+    sys.modules["fake_printing_modeling"] = module
+    inner = type("Inner", (), {"__module__": "fake_printing_modeling"})()  # like model.model
+    model = types.SimpleNamespace(model=inner)
+
+    silence_model_prints(model)
+    module.forward()
+    print("ours")
+    assert capsys.readouterr().out == "ours\n"
 
 
 def test_optimizer_gives_each_lora_group_its_learning_rate():

@@ -32,6 +32,11 @@ def allow_vision_gradients(model) -> None:
     sys.modules[type(model.model).__module__].torch = _TorchWithoutNoGrad()
 
 
+def silence_model_prints(model) -> None:
+    """The official forward prints feature shapes for every image: thousands of lines per run."""
+    sys.modules[type(model.model).__module__].print = lambda *args, **kwargs: None
+
+
 @dataclass(frozen=True)
 class ModelConfig:
     name_or_path: str
@@ -75,6 +80,7 @@ def load_model(cfg: ModelConfig, adapter: Path | None = None):
             "input encoding exists"
         )
     allow_vision_gradients(model)
+    silence_model_prints(model)
     if adapter is not None:
         from peft import PeftModel
 
