@@ -50,8 +50,49 @@ script = "handwritten"
 level = "word"
 out_dir = "outputs/data/crops/iiit_hw_dev"
 
+# ICDAR 2024 HWD Hindi (dataEngine/sources/icdar24.py): official train data only, so dev/test
+# are held out by page id. Keep dev_fraction / test_fraction equal in all three blocks: a page's
+# words, lines and page then share one split.
+[[sources]]   # Task A word crops, 85,585 (image/<page>_<n>.jpg)
+name = "icdar24_hw_words"
+converter = "icdar24"
+level = "word"
+words = "downloads/icdar24_hw_words/Word_Level_Training_Set/train.txt"
+separator = "\t"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["hi"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_hw_words"
+
+[[sources]]   # no line boxes exist: 4-10 consecutive words of one page stitched into a line
+name = "icdar24_hw_lines"
+converter = "icdar24"
+level = "line"
+words = "downloads/icdar24_hw_words/Word_Level_Training_Set/train.txt"
+pages = "downloads/icdar24_hw/Page_Level_Training_Set"   # only to check that n is the reading order
+separator = "\t"
+line_words = [4, 10]   # words per line (min, max)
+word_gap = [0.25, 0.6]  # gap between words, × line height (min, max)
+line_variants = 3      # different runs per page (~30K lines)
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["hi"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_hw_lines"
+
+[[sources]]   # Task B whole pages, 3,500; the label is the page text in one line
+name = "icdar24_hw_pages"
+converter = "icdar24"
+level = "region"
+pages = "downloads/icdar24_hw/Page_Level_Training_Set"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["hi"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_hw_pages"
+
 # Not configured yet (each needs its own converter, written against the real archive):
-#   icdar24_hw_{words,lines,regions}: page labels (boxes, reading order, text) -> crops.
 #   iam_{words,lines}: lines.txt / words.txt are not "<image><sep><text>".
 #   gnhk_lines: one JSON per page image.
 #   dohascript: the authors' HF repo has 200 page images and no transcriptions; full set on request.

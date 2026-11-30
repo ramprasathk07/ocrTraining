@@ -1,4 +1,6 @@
 import json
+import tomllib
+from pathlib import Path
 
 import pytest
 from conftest import GOLDEN, OVERRIDES, needs_golden
@@ -6,7 +8,7 @@ from PIL import Image
 
 from dataEngine.golden import convert_document
 from dataEngine.records import read_crops, write_jsonl
-from dataEngine.sources import golden_regions, labelled_folder
+from dataEngine.sources import golden_regions, icdar24, labelled_folder
 from dataEngine.splits import assign_splits, write_splits
 from dataEngine.tasks import FREE_OCR_PROMPT, crop_ocr
 from dataEngine.text import normalize_text
@@ -85,3 +87,77 @@ def test_golden_pages_to_crop_records(repo_tmp):
     sample = crop_ocr(records[0], out)
     assert sample.prompt == FREE_OCR_PROMPT
     assert sample.target == records[0].text
+
+
+ICDAR_TEXTS = ["क", "ख", "ग", "घ", "ङ"]
+
+
+def _icdar_archive(root):
+    """Two pages of five words each; train.txt lists words in reverse, so order must come from n."""
+    (root / "words" / "image").mkdir(parents=True)
+    (root / "pages").mkdir()
+    rows = []
+    for page in ("101", "202"):
+        for n, text in enumerate(ICDAR_TEXTS, start=1):
+            word = root / "words" / "image" / f"{page}_{n}.jpg"
+            Image.new("RGB", (10 + n, 8 + n), "white").save(word)
+            rows.append(f"image/{page}_{n}.jpg\t{text}")
+        Image.new("RGB", (40, 30), "white").save(root / "pages" / f"{page}.jpg")
+        page_text = "  ".join(ICDAR_TEXTS) + "\n"  # extra spaces: collapsed in the target
+        (root / "pages" / f"{page}.txt").write_text(page_text, encoding="utf-8")
+    (root / "words" / "train.txt").write_text("\n".join(reversed(rows)), encoding="utf-8")
+    return {
+        "name": "icdar",
+        "words": str(root / "words" / "train.txt"),
+        "pages": str(root / "pages"),
+        "separator": "\t",
+        "dev_fraction": 0.05,
+        "test_fraction": 0.05,
+        "langs": ["hi"],
+        "script": "handwritten",
+        "line_words": [2, 2],
+        "word_gap": [0.5, 0.5],
+        "line_variants": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("level", "count", "first_text"),
+    [("word", 10, "क"), ("line", 4, "क ख"), ("region", 2, "क ख ग घ ङ")],
+)
+def test_icdar24_levels_share_the_page_split(repo_tmp, level, count, first_text):
+    source = {**_icdar_archive(repo_tmp / "raw"), "level": level}
+    out = repo_tmp / level
+
+    assert icdar24.convert(source, out, workers=2) == count
+
+    records = read_crops(out)
+    assert records[0].text == normalize_text(first_text)
+    for r in records:
+        page = r.id.split("/")[1].split("_")[0]
+        assert r.split == icdar24.page_split(page, 0.05, 0.05) and r.level == level
+        assert (out / r.image).is_file()
+
+
+def test_icdar24_lines_stitch_runs_in_page_order_and_drop_the_short_tail(repo_tmp):
+    source = {**_icdar_archive(repo_tmp / "raw"), "level": "line"}
+    icdar24.convert(source, repo_tmp / "lines", workers=1)
+
+    records = [r for r in read_crops(repo_tmp / "lines") if r.id.startswith("icdar/101_")]
+    assert [r.text for r in records] == ["क ख", "ग घ"]  # word 5 alone is shorter than 2: dropped
+    with Image.open(repo_tmp / "lines" / records[0].image) as line:
+        assert line.size == (11 + 12 + 5, 10)  # widths + gap (0.5 × the taller crop), max height
+
+
+def test_icdar24_sources_share_one_split():
+    data = tomllib.loads(Path("configs/data/training_data.toml").read_text(encoding="utf-8"))
+    icdar = [s for s in data["sources"] if s["converter"] == "icdar24"]
+    assert sorted(s["level"] for s in icdar) == ["line", "region", "word"]
+    assert len({(s["dev_fraction"], s["test_fraction"]) for s in icdar}) == 1
+
+
+def test_page_split_is_stable_and_near_its_fractions():
+    splits = [icdar24.page_split(str(i), 0.05, 0.05) for i in range(4000)]
+    assert splits == [icdar24.page_split(str(i), 0.05, 0.05) for i in range(4000)]
+    assert 0.04 < splits.count("dev") / 4000 < 0.06
+    assert 0.04 < splits.count("test") / 4000 < 0.06

@@ -63,6 +63,7 @@ data/
 |---|---|
 | `golden_regions` | golden page blocks → region crops, split by the locked splits |
 | `labelled_folder` | any official archive laid out as images plus a label file per split (Mozhi, IIIT-HW-Dev, …): set `root`, `label_files`, `separator` from the archive's README |
+| `icdar24` | ICDAR 2024 HWD Hindi: `level` word (word crops), line (one page's consecutive words stitched, no line boxes exist) or region (whole page); split by a hash of the page id, so all three share it |
 
 Converter signature: `convert(source: dict, out_dir: Path, workers: int) -> int`. Register it in `sources/__init__.py: CONVERTERS`.
 

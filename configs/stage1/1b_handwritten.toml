@@ -11,7 +11,7 @@ name = "stage1b_handwritten"
 
 [stage]
 id = "1B"
-description = "handwritten Hindi + English words, lines and regions, printed Hindi replay"
+description = "handwritten Hindi + English words, lines and pages, printed Hindi replay"
 starts_from = "1A"   # [model].name_or_path is its merged output ("base" = original OCR-2)
 
 [model]   # start: 1A checkpoint-2500, merged. `revision` is ignored for local folders and kept for provenance.
@@ -41,7 +41,7 @@ output_dir = "outputs/runs/stage1b_handwritten"
 prompts_dir = "report/prompts/training"   # training prompt registry
 seed = 1234
 global_batch_size = 64
-per_device_batch_size = 16   # regions at 1024 are the longest samples: raise only if smoke S9 allows
+per_device_batch_size = 16   # whole pages at 1024 are the longest samples: raise only if smoke S9 allows
 learning_rate = 1e-4
 weight_decay = 0.01
 warmup_ratio = 0.03
@@ -68,30 +68,30 @@ fraction = 0.7
 levels = ["word", "line", "region"]
 
 # Hindi handwritten 60% (official downloads only; convert each first, configs/data/training_data.toml)
-[[data.sources]]   # cut from ICDAR 2024 HWD pages
+[[data.sources]]   # ICDAR 2024 HWD word crops
 name = "icdar24_hw_words"
 path = "outputs/data/crops/icdar24_hw_words"
-share = 0.20
+share = 0.22
 task = "crop_ocr"
 
-[[data.sources]]
+[[data.sources]]   # stitched from one page's consecutive ICDAR words (no real line boxes exist)
 name = "icdar24_hw_lines"
 path = "outputs/data/crops/icdar24_hw_lines"
-share = 0.18
+share = 0.15
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }   # padded: keeps the aspect ratio
 
-[[data.sources]]   # 3-6 consecutive lines
-name = "icdar24_hw_regions"
-path = "outputs/data/crops/icdar24_hw_regions"
-share = 0.07
+[[data.sources]]   # whole ICDAR pages: real handwritten paragraphs (~3K train pages, ~3 repeats)
+name = "icdar24_hw_pages"
+path = "outputs/data/crops/icdar24_hw_pages"
+share = 0.03
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
-share = 0.15
+share = 0.20
 task = "crop_ocr"
 
 # English handwritten 22%
@@ -123,7 +123,7 @@ share = 0.18
 task = "crop_ocr"
 
 [smoke]   # the longest samples, so S9 measures the worst-case memory
-path = "outputs/data/crops/icdar24_hw_regions"
+path = "outputs/data/crops/icdar24_hw_pages"
 task = "crop_ocr"
 samples = 8
 steps = 30
@@ -160,8 +160,8 @@ max_new_tokens = 1536
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[eval.sources]]
-name = "icdar24_hw_regions"
-path = "outputs/data/crops/icdar24_hw_regions"
+name = "icdar24_hw_pages"
+path = "outputs/data/crops/icdar24_hw_pages"
 task = "crop_ocr"
 limit = 500
 max_new_tokens = 1536

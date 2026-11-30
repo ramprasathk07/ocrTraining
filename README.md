@@ -164,12 +164,15 @@ set -a && source .env && set +a                            # the same keys in th
 python -m dataEngine --config configs/data/training_data.toml download
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source mozhi_hi
 python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source iiit_hw_dev
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_words
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_lines
+python -m dataEngine --config configs/data/training_data.toml --workers $(nproc) crops --source icdar24_hw_pages
 
 # 2. Start checkpoint: 1A step 2500 from W&B (or copy the folder), merged into the base model
 wandb artifact get "$WANDB_ENTITY/$WANDB_PROJECT/model-stage1a_printed:v25" --root outputs/runs/stage1a_printed/checkpoint-2500
 python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
 
-# 3. Once the ICDAR 2024 / IAM / GNHK crops exist (their converters come next)
+# 3. Once the IAM / GNHK crops exist (their converters come next)
 python -m training.inventory --config configs/stage1/1b_handwritten.toml   # 10,764,288 trainable
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --smoke        # S9: peak memory
 torchrun --nproc_per_node=1 -m training --config configs/stage1/1b_handwritten.toml --profile 20   # real samples/s

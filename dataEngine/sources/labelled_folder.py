@@ -48,6 +48,24 @@ def _check_rows(job: tuple[Path, list[Row]]) -> list[tuple[int, str]]:
     return problems
 
 
+def invalid_rows(base: Path, rows: list[Row], workers: int) -> dict[int, str]:
+    """Line number -> problem, for rows whose image (relative to `base`) or text is unusable."""
+    shards = [(base, rows[i::workers]) for i in range(max(workers, 1))]
+    return {n: p for shard in parallel_map(_check_rows, shards, workers) for n, p in shard}
+
+
+def report_problems(problems: list[dict], out_dir: Path, source: dict) -> None:
+    """Write problems.json; fail unless the source allows dropping invalid rows."""
+    if not problems:
+        return
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "problems.json").write_text(
+        json.dumps(problems, ensure_ascii=False, indent=1), "utf-8"
+    )
+    if not source.get("drop_invalid", False):
+        raise ValueError(f"{len(problems)} invalid rows; see {out_dir / 'problems.json'}")
+
+
 def convert(source: dict, out_dir: Path, workers: int) -> int:
     root = Path(source["root"])
     records, problems = [], []
@@ -55,8 +73,7 @@ def convert(source: dict, out_dir: Path, workers: int) -> int:
         label_path = root / label_file
         base = label_path.parent
         rows = read_label_file(label_path, source["separator"])
-        shards = [(base, rows[i::workers]) for i in range(max(workers, 1))]
-        bad = {n: p for shard in parallel_map(_check_rows, shards, workers) for n, p in shard}
+        bad = invalid_rows(base, rows, workers)
         problems += [{"split": split, "line": n, "problem": p} for n, p in sorted(bad.items())]
         records += [
             CropRecord(
@@ -73,11 +90,5 @@ def convert(source: dict, out_dir: Path, workers: int) -> int:
             if number not in bad
         ]
 
-    if problems:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "problems.json").write_text(
-            json.dumps(problems, ensure_ascii=False, indent=1), "utf-8"
-        )
-        if not source.get("drop_invalid", False):
-            raise ValueError(f"{len(problems)} invalid rows; see {out_dir / 'problems.json'}")
+    report_problems(problems, out_dir, source)
     return write_jsonl(out_dir / "records.jsonl", records)
