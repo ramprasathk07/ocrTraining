@@ -92,6 +92,57 @@ langs = ["hi"]
 script = "handwritten"
 out_dir = "outputs/data/crops/icdar24_hw_pages"
 
+[[sources]]   # Mozhi printed Marathi words (Devanagari), 80,151 / 10,005 / 9,855, CC BY 4.0
+name = "mozhi_mr"
+converter = "labelled_folder"
+root = "downloads/mozhi_mr"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["mr"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_mr"
+
+# ICDAR 2024 HWD English: same layout and page-held-out splits as the Hindi blocks above
+[[sources]]
+name = "icdar24_en_words"
+converter = "icdar24"
+level = "word"
+words = "downloads/icdar24_en_words/Word_Level_Training_Set/train.txt"
+separator = "	"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["en"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_en_words"
+
+[[sources]]
+name = "icdar24_en_lines"
+converter = "icdar24"
+level = "line"
+words = "downloads/icdar24_en_words/Word_Level_Training_Set/train.txt"
+pages = "downloads/icdar24_en/Page_Level_Training_Set"
+separator = "	"
+line_words = [4, 10]
+word_gap = [0.25, 0.6]
+line_variants = 6
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["en"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_en_lines"
+
+[[sources]]   # 3,500 English pages
+name = "icdar24_en_pages"
+converter = "icdar24"
+level = "region"
+pages = "downloads/icdar24_en/Page_Level_Training_Set"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["en"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_en_pages"
+
 [[sources]]   # IAM handwritten English lines (Teklia's Parquet), writer-independent split 6,482 / 976 / 2,915
 name = "iam_lines"
 converter = "iam_parquet"
