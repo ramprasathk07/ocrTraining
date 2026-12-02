@@ -152,7 +152,9 @@ def test_icdar24_lines_stitch_runs_in_page_order_and_drop_the_short_tail(repo_tm
 def test_icdar24_sources_share_one_split():
     data = tomllib.loads(Path("configs/data/training_data.toml").read_text(encoding="utf-8"))
     icdar = [s for s in data["sources"] if s["converter"] == "icdar24"]
-    assert sorted(s["level"] for s in icdar) == ["line", "region", "word"]
+    for lang in {tuple(s["langs"]) for s in icdar}:  # each language: words, lines and pages
+        levels = sorted(s["level"] for s in icdar if tuple(s["langs"]) == lang)
+        assert levels == ["line", "region", "word"], lang
     assert len({(s["dev_fraction"], s["test_fraction"]) for s in icdar}) == 1
 
 
