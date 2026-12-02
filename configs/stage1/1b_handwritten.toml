@@ -17,7 +17,7 @@ starts_from = "1A"   # [model].name_or_path is its merged output ("base" = origi
 [model]   # start: 1A checkpoint-2500, merged. `revision` is ignored for local folders and kept for provenance.
 name_or_path = "outputs/runs/stage1a_printed/checkpoint-2500/merged"
 revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
-attn_implementation = "flash_attention_2"
+attn_implementation = "eager"   # MI300X (ROCm): no flash-attn build; crops are short, eager fits
 
 [image]   # words: one 768 view (stretched), as in 1A; line and region sources set their own below
 base_size = 1024
@@ -41,7 +41,7 @@ output_dir = "outputs/runs/stage1b_handwritten"
 prompts_dir = "report/prompts/training"   # training prompt registry
 seed = 1234
 global_batch_size = 64
-per_device_batch_size = 16   # whole pages at 1024 are the longest samples: raise only if smoke S9 allows
+per_device_batch_size = 64   # MI300X 192 GB, batched vision forward: set from smoke S9 (pages at 1024 are the longest)
 learning_rate = 1e-4
 weight_decay = 0.01
 warmup_ratio = 0.03
@@ -52,12 +52,12 @@ logging_steps = 10
 save_steps = 250
 eval_steps = 500
 
-[data]   # 150K × 2 = 300K samples, ~4,690 steps at batch 64
-epoch_size = 150000
-num_epochs = 2
+[data]   # 190K × 3 = 570K samples, ~8,900 steps at batch 64: every source seen about twice
+epoch_size = 190000
+num_epochs = 3
 dev_size = 2000
 max_target_tokens = 1536
-num_workers = 8
+num_workers = 16
 
 [[data.phases]]   # epoch-1 curriculum: words, then everything
 fraction = 0.3
@@ -67,47 +67,47 @@ levels = ["word"]
 fraction = 0.7
 levels = ["word", "line", "region"]
 
-# Hindi handwritten 75.5% (convert each source first: configs/data/training_data.toml).
-# Passes over train at 300K: words 0.97, lines 2.0, pages 2.8, IIIT-HW 1.07, IAM 3.0, Mozhi 0.68.
+# Hindi handwritten 78.5% (convert each source first: configs/data/training_data.toml).
+# Passes over train at 570K: words 2.0, lines ~2.0, pages 4.5, IIIT-HW 2.0, IAM 4.0, Mozhi 1.2.
 [[data.sources]]   # ICDAR 2024 HWD word crops (77,340 train)
 name = "icdar24_hw_words"
 path = "outputs/data/crops/icdar24_hw_words"
-share = 0.25
+share = 0.275
 task = "crop_ocr"
 
-[[data.sources]]   # stitched from one page's consecutive ICDAR words (33,602 train; no real line boxes)
+[[data.sources]]   # stitched from one page's consecutive ICDAR words (~67K train at 6 variants; no real line boxes)
 name = "icdar24_hw_lines"
 path = "outputs/data/crops/icdar24_hw_lines"
-share = 0.225
+share = 0.24
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }   # padded: keeps the aspect ratio
 
-[[data.sources]]   # whole ICDAR pages: real handwritten paragraphs (~3K train pages, ~3 repeats)
+[[data.sources]]   # whole ICDAR pages: real handwritten paragraphs (3,160 train pages)
 name = "icdar24_hw_pages"
 path = "outputs/data/crops/icdar24_hw_pages"
-share = 0.03
+share = 0.025
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers (69,853 train)
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
-share = 0.25
+share = 0.245
 task = "crop_ocr"
 
-# English handwritten 6.5%: IAM lines only (3 passes is the cap); GNHK adds 6% once it is downloaded
+# English handwritten 4.5%: IAM lines only (4 passes; run 1 already reached 7.5% CER); GNHK has no anonymous download
 [[data.sources]]   # IAM lines, Teklia's Parquet (6,482 train), non-commercial research licence
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
-share = 0.065
+share = 0.045
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
-# Printed Hindi 18%: keeps 1A's reading (Mozhi lines have no public download, so words only)
+# Printed Hindi 17%: keeps 1A's reading; run 1 at 18% improved printed CER (2,000-word check)
 [[data.sources]]
 name = "mozhi_hi"
 path = "outputs/data/crops/mozhi_hi"
-share = 0.18
+share = 0.17
 task = "crop_ocr"
 
 [smoke]   # the longest samples, so S9 measures the worst-case memory
