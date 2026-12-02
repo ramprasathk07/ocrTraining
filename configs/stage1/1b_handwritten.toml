@@ -1,7 +1,7 @@
 # Stage 1B — handwritten Hindi + English, with printed Hindi replay (docs/stages/stage-1-script-adaptation.md)
 # Starts from the best 1A checkpoint, merged, and trains a separate adapter on it:
 #   python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
-#   python -m training.inventory --config configs/stage1/1b_handwritten.toml      # 10,764,288 trainable
+#   python -m training.inventory --config configs/stage1/1b_handwritten.toml      # 21,528,576 trainable
 #   torchrun --nproc_per_node=1 -m training   --config configs/stage1/1b_handwritten.toml --smoke
 #   torchrun --nproc_per_node=N -m training   --config configs/stage1/1b_handwritten.toml
 #   torchrun --nproc_per_node=N -m evaluation --config configs/stage1/1b_handwritten.toml \
@@ -24,16 +24,17 @@ base_size = 1024
 image_size = 768
 crop_mode = false
 
-[lora]   # fresh adapter: decoder attention r16 (as 1A) + DeepEncoder V2 attention and MLP
-r = 16
-alpha = 32
+[lora]   # fresh adapter: decoder attention + DeepEncoder V2 attention and MLP. r32 for 2x the data and
+# a second language; LoRA (not full fine-tuning) keeps the base weights, so 1A's reading stays
+r = 32
+alpha = 64
 dropout = 0.05
 target_modules = 'model\.(layers\.\d+\.self_attn\.[qkvo]_proj|qwen2_model\.model\.model\.layers\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj))'
 
 [[lora.groups]]   # DeepEncoder V2: handwriting is a visual shift, so more rank than 1A; same LR
 pattern = 'qwen2_model\..*'
-r = 16
-alpha = 32
+r = 32
+alpha = 64
 learning_rate = 5e-5
 
 [train]
@@ -41,13 +42,13 @@ output_dir = "outputs/runs/stage1b_handwritten"
 prompts_dir = "report/prompts/training"   # training prompt registry
 seed = 1234
 global_batch_size = 64
-per_device_batch_size = 64   # MI300X 192 GB, batched vision forward: set from smoke S9 (pages at 1024 are the longest)
+per_device_batch_size = 64   # MI300X sweep, GC off: 32 -> 18.4, 64 -> 20.7 samples/s (101 GB), 128 OOM
 learning_rate = 1e-4
 weight_decay = 0.01
 warmup_ratio = 0.03
 lr_scheduler = "cosine"
 max_grad_norm = 1.0
-gradient_checkpointing = true
+gradient_checkpointing = false   # ~2x faster on the MI300X; memory allows it at 64
 logging_steps = 10
 save_steps = 250
 eval_steps = 500

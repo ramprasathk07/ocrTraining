@@ -54,6 +54,20 @@ def test_download_refuses_a_wrong_sha256(repo_tmp):
     assert list(dest.iterdir()) == []  # nothing unpacked, nothing recorded
 
 
+def test_download_refuses_a_truncated_stream(repo_tmp, monkeypatch):
+    import io
+    import urllib.request
+
+    response = io.BytesIO(b"PK only 29 bytes of 100......")
+    response.headers = {"Content-Length": "100"}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url: response)
+    dest = repo_tmp / "dest"
+
+    with pytest.raises(SystemExit, match="got 29 of 100 bytes"):
+        download(_entry(dest, "https://example.org/train.zip"))
+    assert list(dest.iterdir()) == []  # the partial file is gone, nothing recorded
+
+
 def test_manual_download_is_ready_only_once_files_are_there(repo_tmp):
     dest = repo_tmp / "iam"
     entry = {"name": "iam", "dest": str(dest), "licence": "research", "manual": "register first"}

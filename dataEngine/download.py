@@ -36,6 +36,9 @@ def _fetch(url: str, path: Path) -> tuple[str, int]:
             if size >= next_log:
                 log.info("  %s: %d / %d MB", path.name, size >> 20, total >> 20)
                 next_log += LOG_EVERY
+    if total and size != total:  # a dropped connection ends the stream early without an error
+        path.unlink()
+        raise SystemExit(f"{url}: got {size} of {total} bytes; run the download again")
     return digest.hexdigest(), size
 
 

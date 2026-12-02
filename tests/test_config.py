@@ -31,7 +31,7 @@ ATTENTION = DECODER_ATTENTION + ENCODER_ATTENTION
 # what each Stage 1 config adapts, and the encoder group's (rank, alpha)
 LORA = {
     "1a_printed": (ATTENTION, (8, 16)),
-    "1b_handwritten": (ATTENTION + ENCODER_MLP, (16, 32)),  # handwriting: more on the vision side
+    "1b_handwritten": (ATTENTION + ENCODER_MLP, (32, 64)),  # handwriting: more on the vision side
     "1c_joint": (ATTENTION, (8, 16)),
 }
 
