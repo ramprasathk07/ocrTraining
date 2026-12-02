@@ -152,6 +152,32 @@ archives = [
     { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_Hindi_Training_Set.zip" },
 ]
 
+[[downloads]]   # Mozhi printed Marathi words, same release and layout as mozhi_hi (CC BY 4.0)
+name = "mozhi_mr"
+dest = "downloads/mozhi_mr"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/marathi/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/marathi/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/marathi/akshara/test.zip" },
+]
+
+[[downloads]]   # ICDAR 2024 HWD, Task B English pages (same layout as icdar24_hw)
+name = "icdar24_en"
+dest = "downloads/icdar24_en"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_English_Training_Set.zip" },
+]
+
+[[downloads]]   # ICDAR 2024 HWD, Task A English words (same layout as icdar24_hw_words)
+name = "icdar24_en_words"
+dest = "downloads/icdar24_en_words"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_English_Training_Set.zip" },
+]
+
 [[downloads]]   # IAM lines, Teklia's re-upload of the FKI release (approved exception, 2026-11-30); pinned repo revision
 name = "iam_lines"
 dest = "downloads/iam_lines"
