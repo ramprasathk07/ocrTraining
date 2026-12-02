@@ -1,4 +1,4 @@
-# Stage 1B — handwritten Hindi + English, with printed Hindi replay (docs/stages/stage-1-script-adaptation.md)
+# Stage 1B — handwritten Hindi + English, printed Hindi replay and printed Marathi (docs/stages/stage-1-script-adaptation.md)
 # Starts from the best 1A checkpoint, merged, and trains a separate adapter on it:
 #   python -m training --config configs/stage1/1a_printed.toml --merge outputs/runs/stage1a_printed/checkpoint-2500
 #   python -m training.inventory --config configs/stage1/1b_handwritten.toml      # 21,528,576 trainable
@@ -11,7 +11,7 @@ name = "stage1b_handwritten"
 
 [stage]
 id = "1B"
-description = "handwritten Hindi + English words, lines and pages, printed Hindi replay"
+description = "handwritten Hindi + English words, lines and pages; printed Hindi replay and printed Marathi"
 starts_from = "1A"   # [model].name_or_path is its merged output ("base" = original OCR-2)
 
 [model]   # start: 1A checkpoint-2500, merged. `revision` is ignored for local folders and kept for provenance.
@@ -50,11 +50,11 @@ lr_scheduler = "cosine"
 max_grad_norm = 1.0
 gradient_checkpointing = false   # ~2x faster on the MI300X; memory allows it at 64
 logging_steps = 10
-save_steps = 250
-eval_steps = 500
+save_steps = 500
+eval_steps = 1000
 
-[data]   # 190K × 3 = 570K samples, ~8,900 steps at batch 64: every source seen about twice
-epoch_size = 190000
+[data]   # 290K × 3 = 870K samples, ~13,600 steps at batch 64
+epoch_size = 290000
 num_epochs = 3
 dev_size = 2000
 max_target_tokens = 1536
@@ -68,47 +68,76 @@ levels = ["word"]
 fraction = 0.7
 levels = ["word", "line", "region"]
 
-# Hindi handwritten 78.5% (convert each source first: configs/data/training_data.toml).
-# Passes over train at 570K: words 2.0, lines ~2.0, pages 4.5, IIIT-HW 2.0, IAM 4.0, Mozhi 1.2.
+# 290K x 3 = 870K samples, ~13.6K steps at batch 64 (convert each source first:
+# configs/data/training_data.toml). Passes over train: Hindi handwritten ~2 (pages 4), English
+# handwritten ~1-1.3 (pages and IAM 4), Mozhi Hindi 1.25, Mozhi Marathi 1.36.
+
+# Hindi handwritten 52.5%
 [[data.sources]]   # ICDAR 2024 HWD word crops (77,340 train)
 name = "icdar24_hw_words"
 path = "outputs/data/crops/icdar24_hw_words"
-share = 0.275
+share = 0.19
 task = "crop_ocr"
 
-[[data.sources]]   # stitched from one page's consecutive ICDAR words (~67K train at 6 variants; no real line boxes)
+[[data.sources]]   # stitched from one page's ICDAR words (~67K train at 6 variants)
 name = "icdar24_hw_lines"
 path = "outputs/data/crops/icdar24_hw_lines"
-share = 0.24
+share = 0.155
 task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }   # padded: keeps the aspect ratio
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
-[[data.sources]]   # whole ICDAR pages: real handwritten paragraphs (3,160 train pages)
+[[data.sources]]   # whole ICDAR pages: real handwritten paragraphs (3,160 train)
 name = "icdar24_hw_pages"
 path = "outputs/data/crops/icdar24_hw_pages"
-share = 0.025
+share = 0.015
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [[data.sources]]   # IIIT-INDIC-HW-WORDS-Hindi, 12 writers (69,853 train)
 name = "iiit_hw_dev"
 path = "outputs/data/crops/iiit_hw_dev"
-share = 0.245
+share = 0.165
 task = "crop_ocr"
 
-# English handwritten 4.5%: IAM lines only (4 passes; run 1 already reached 7.5% CER); GNHK has no anonymous download
-[[data.sources]]   # IAM lines, Teklia's Parquet (6,482 train), non-commercial research licence
-name = "iam_lines"
-path = "outputs/data/crops/iam_lines"
-share = 0.045
+# English handwritten 23.5%
+[[data.sources]]   # ICDAR 2024 HWD English word crops (~76K train)
+name = "icdar24_en_words"
+path = "outputs/data/crops/icdar24_en_words"
+share = 0.115
+task = "crop_ocr"
+
+[[data.sources]]   # stitched English lines
+name = "icdar24_en_lines"
+path = "outputs/data/crops/icdar24_en_lines"
+share = 0.075
 task = "crop_ocr"
 image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
-# Printed Hindi 17%: keeps 1A's reading; run 1 at 18% improved printed CER (2,000-word check)
-[[data.sources]]
+[[data.sources]]   # whole English pages (~3,150 train)
+name = "icdar24_en_pages"
+path = "outputs/data/crops/icdar24_en_pages"
+share = 0.015
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[data.sources]]   # IAM lines, Teklia's Parquet (6,482 train), non-commercial research licence
+name = "iam_lines"
+path = "outputs/data/crops/iam_lines"
+share = 0.03
+task = "crop_ocr"
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+# Printed 24%: Hindi keeps 1A's reading; Marathi adds a second Devanagari language
+[[data.sources]]   # Mozhi printed Hindi words (79,762 train)
 name = "mozhi_hi"
 path = "outputs/data/crops/mozhi_hi"
-share = 0.17
+share = 0.115
+task = "crop_ocr"
+
+[[data.sources]]   # Mozhi printed Marathi words (80,151 train)
+name = "mozhi_mr"
+path = "outputs/data/crops/mozhi_mr"
+share = 0.125
 task = "crop_ocr"
 
 [smoke]   # the longest samples, so S9 measures the worst-case memory
@@ -179,13 +208,43 @@ limit = 500
 max_new_tokens = 1536
 
 # Gates vs the first --checkpoint (here: start = 1A merged).
+[[eval.sources]]
+name = "icdar24_en_words"
+path = "outputs/data/crops/icdar24_en_words"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_en_lines"
+path = "outputs/data/crops/icdar24_en_lines"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "icdar24_en_pages"
+path = "outputs/data/crops/icdar24_en_pages"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "mozhi_mr"
+path = "outputs/data/crops/mozhi_mr"
+task = "crop_ocr"
+limit = 500
+max_new_tokens = 1536
+
 [[eval.gates]]   # handwritten Hindi must improve clearly
 group = "script=handwritten|lang=hi"
 metric = "cer"
 max_relative_change = -0.30
 
-[[eval.gates]]   # without damaging printed reading
-group = "script=printed"
+[[eval.gates]]   # without damaging printed Hindi (Marathi is new, so it would hide a Hindi loss)
+group = "script=printed|lang=hi"
 metric = "cer"
 max_absolute_change = 0.005
 
