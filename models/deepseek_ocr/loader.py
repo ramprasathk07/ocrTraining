@@ -81,6 +81,10 @@ def load_model(cfg: ModelConfig, adapter: Path | None = None):
             f"vision encoder {vision_name!r}: only the DeepSeek-OCR 2 ({SUPPORTED_VISION}) "
             "input encoding exists"
         )
+    if torch.version.hip:
+        # ROCm's memory-efficient SDPA gets SAM's relative-position bias wrong (MI300X, torch
+        # 2.6.0+rocm6.2.4: SAM features at cosine 0.82 against the MATH backend; CUDA is fine)
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
     allow_vision_gradients(model)
     silence_model_prints(model)
     use_fast_training_forward(model)  # with labels only: generation keeps the official forward

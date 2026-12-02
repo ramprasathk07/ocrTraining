@@ -22,6 +22,8 @@ from transformers.modeling_outputs import CausalLMOutputWithPast
 
 from models.deepseek_ocr.inputs import IGNORE_INDEX
 
+SAM_CHUNK = 16  # SAM is frozen (no graph); chunks bound the MATH attention memory on ROCm
+
 
 def image_features(model, images: list[tuple[torch.Tensor, torch.Tensor]]) -> list[torch.Tensor]:
     """Per sample: image-token embeddings, tiles (if any) + global view + view separator."""
@@ -35,7 +37,8 @@ def image_features(model, images: list[tuple[torch.Tensor, torch.Tensor]]) -> li
     features: list[torch.Tensor] = [None] * len(views)
     for members in by_size.values():
         stacked = torch.cat([views[i] for i in members])
-        out = core.projector(core.qwen2_model(core.sam_model(stacked)))
+        sam = torch.cat([core.sam_model(chunk) for chunk in stacked.split(SAM_CHUNK)])
+        out = core.projector(core.qwen2_model(sam))
         for i, f in zip(members, out.split([views[i].shape[0] for i in members]), strict=True):
             features[i] = f.flatten(0, 1)
     tile_features = iter(features[len(images) :])
