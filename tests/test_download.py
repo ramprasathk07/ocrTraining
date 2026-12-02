@@ -60,7 +60,7 @@ def test_download_refuses_a_truncated_stream(repo_tmp, monkeypatch):
 
     response = io.BytesIO(b"PK only 29 bytes of 100......")
     response.headers = {"Content-Length": "100"}
-    monkeypatch.setattr(urllib.request, "urlopen", lambda url: response)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: response)
     dest = repo_tmp / "dest"
 
     with pytest.raises(SystemExit, match="got 29 of 100 bytes"):

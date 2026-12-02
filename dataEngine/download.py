@@ -27,7 +27,7 @@ LOG_EVERY = 256 * CHUNK
 def _fetch(url: str, path: Path) -> tuple[str, int]:
     """Stream `url` to `path`; returns (sha256, bytes)."""
     digest, size, next_log = hashlib.sha256(), 0, LOG_EVERY
-    with urllib.request.urlopen(url) as response, path.open("wb") as out:
+    with urllib.request.urlopen(url, timeout=120) as response, path.open("wb") as out:
         total = int(response.headers.get("Content-Length") or 0)
         while chunk := response.read(CHUNK):
             out.write(chunk)
