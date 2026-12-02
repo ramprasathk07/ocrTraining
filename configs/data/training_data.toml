@@ -178,6 +178,241 @@ archives = [
     { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_English_Training_Set.zip" },
 ]
 
+# Multilingual (next stage after 1B): Mozhi printed words and IIIT-INDIC-HW-WORDS handwritten
+# words per language, same releases and layouts as mozhi_hi / iiit_hw_dev (CC BY 4.0).
+
+[[downloads]]
+name = "mozhi_bn"
+dest = "downloads/mozhi_bn"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/bengali/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/bengali/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/bengali/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_bn"
+dest = "downloads/iiit_hw_bn"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/bengali/IIIT-INDIC-HW-WORDS-Bengali/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/bengali/IIIT-INDIC-HW-WORDS-Bengali/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/bengali/IIIT-INDIC-HW-WORDS-Bengali/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_gu"
+dest = "downloads/mozhi_gu"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/gujarati/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/gujarati/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/gujarati/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_gu"
+dest = "downloads/iiit_hw_gu"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/gujarati/IIIT-INDIC-HW-WORDS-Gujarati/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/gujarati/IIIT-INDIC-HW-WORDS-Gujarati/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/gujarati/IIIT-INDIC-HW-WORDS-Gujarati/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_pa"
+dest = "downloads/mozhi_pa"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/punjabi/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/punjabi/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/punjabi/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_pa"
+dest = "downloads/iiit_hw_pa"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/punjabi/IIIT-INDIC-HW-WORDS-Gurumukhi/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/punjabi/IIIT-INDIC-HW-WORDS-Gurumukhi/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/punjabi/IIIT-INDIC-HW-WORDS-Gurumukhi/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_or"
+dest = "downloads/mozhi_or"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/oriya/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/oriya/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/oriya/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_or"
+dest = "downloads/iiit_hw_or"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/oriya/IIIT-INDIC-HW-WORDS-Oriya/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/oriya/IIIT-INDIC-HW-WORDS-Oriya/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/oriya/IIIT-INDIC-HW-WORDS-Oriya/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_ta"
+dest = "downloads/mozhi_ta"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/tamil/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/tamil/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/tamil/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_ta"
+dest = "downloads/iiit_hw_ta"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/tamil/IIIT-INDIC-HW-WORDS-Tamil/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/tamil/IIIT-INDIC-HW-WORDS-Tamil/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/tamil/IIIT-INDIC-HW-WORDS-Tamil/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_te"
+dest = "downloads/mozhi_te"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/telugu/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/telugu/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/telugu/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_te"
+dest = "downloads/iiit_hw_te"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/telugu/IIIT-INDIC-HW-WORDS-Telugu/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/telugu/IIIT-INDIC-HW-WORDS-Telugu/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/telugu/IIIT-INDIC-HW-WORDS-Telugu/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_kn"
+dest = "downloads/mozhi_kn"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/kannada/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/kannada/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/kannada/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_kn"
+dest = "downloads/iiit_hw_kn"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/kannada/IIIT-INDIC-HW-WORDS-Kannada/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/kannada/IIIT-INDIC-HW-WORDS-Kannada/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/kannada/IIIT-INDIC-HW-WORDS-Kannada/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_ml"
+dest = "downloads/mozhi_ml"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/malayalam/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/malayalam/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/malayalam/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_ml"
+dest = "downloads/iiit_hw_ml"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/malayalam/IIIT-INDIC-HW-WORDS-Malayalam/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/malayalam/IIIT-INDIC-HW-WORDS-Malayalam/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/malayalam/IIIT-INDIC-HW-WORDS-Malayalam/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_ur"
+dest = "downloads/mozhi_ur"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/urdu/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/urdu/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/urdu/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "iiit_hw_ur"
+dest = "downloads/iiit_hw_ur"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/urdu/IIIT-INDIC-HW-WORDS-Urdu/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/urdu/IIIT-INDIC-HW-WORDS-Urdu/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/handwritten/phase-0/v0.5/urdu/IIIT-INDIC-HW-WORDS-Urdu/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_as"
+dest = "downloads/mozhi_as"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/assamese/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/assamese/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/assamese/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "mozhi_mni"
+dest = "downloads/mozhi_mni"
+licence = "CC BY 4.0"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/manipuri/akshara/train.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/manipuri/akshara/val.zip" },
+    { url = "https://ilocr.iiit.ac.in/public/printed/phase-0/v0.5/manipuri/akshara/test.zip" },
+]
+
+[[downloads]]
+name = "icdar24_bn"
+dest = "downloads/icdar24_bn"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_Bengali_Training_Set.zip" },
+]
+
+[[downloads]]
+name = "icdar24_bn_words"
+dest = "downloads/icdar24_bn_words"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_Bengali_Training_Set.zip" },
+]
+
+[[downloads]]
+name = "icdar24_te"
+dest = "downloads/icdar24_te"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/PLHWTR-1.0/Training-Set/Page_Level_Telugu_Training_Set.zip" },
+]
+
+[[downloads]]
+name = "icdar24_te_words"
+dest = "downloads/icdar24_te_words"
+licence = "not stated (ICDAR 2024 competition data; research use)"
+archives = [
+    { url = "https://ilocr.iiit.ac.in/icdar_2024_hwd/assets/dataset/IHWR-1.0/Training-Set/Word_Level_Telugu_Training_Set.zip" },
+]
+
 [[downloads]]   # IAM lines, Teklia's re-upload of the FKI release (approved exception, 2026-11-30); pinned repo revision
 name = "iam_lines"
 dest = "downloads/iam_lines"
