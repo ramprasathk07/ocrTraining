@@ -143,6 +143,307 @@ langs = ["en"]
 script = "handwritten"
 out_dir = "outputs/data/crops/icdar24_en_pages"
 
+# Multilingual (stage 1M): Mozhi printed and IIIT-INDIC-HW-WORDS handwritten words per language,
+# same layout as mozhi_hi / iiit_hw_dev (train/train_gt.txt, val/val_gt.txt, test/test_gt.txt).
+
+[[sources]]   # Bengali printed words
+name = "mozhi_bn"
+converter = "labelled_folder"
+root = "downloads/mozhi_bn"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["bn"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_bn"
+
+[[sources]]   # Bengali handwritten words
+name = "iiit_hw_bn"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_bn"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["bn"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_bn"
+
+[[sources]]   # Gujarati printed words
+name = "mozhi_gu"
+converter = "labelled_folder"
+root = "downloads/mozhi_gu"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["gu"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_gu"
+
+[[sources]]   # Gujarati handwritten words
+name = "iiit_hw_gu"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_gu"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["gu"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_gu"
+
+[[sources]]   # Punjabi printed words
+name = "mozhi_pa"
+converter = "labelled_folder"
+root = "downloads/mozhi_pa"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["pa"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_pa"
+
+[[sources]]   # Punjabi handwritten words
+name = "iiit_hw_pa"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_pa"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["pa"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_pa"
+
+[[sources]]   # Odia printed words
+name = "mozhi_or"
+converter = "labelled_folder"
+root = "downloads/mozhi_or"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["or"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_or"
+
+[[sources]]   # Odia handwritten words
+name = "iiit_hw_or"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_or"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["or"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_or"
+
+[[sources]]   # Tamil printed words
+name = "mozhi_ta"
+converter = "labelled_folder"
+root = "downloads/mozhi_ta"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ta"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_ta"
+
+[[sources]]   # Tamil handwritten words
+name = "iiit_hw_ta"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_ta"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ta"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_ta"
+
+[[sources]]   # Telugu printed words
+name = "mozhi_te"
+converter = "labelled_folder"
+root = "downloads/mozhi_te"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["te"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_te"
+
+[[sources]]   # Telugu handwritten words
+name = "iiit_hw_te"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_te"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["te"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_te"
+
+[[sources]]   # Kannada printed words
+name = "mozhi_kn"
+converter = "labelled_folder"
+root = "downloads/mozhi_kn"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["kn"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_kn"
+
+[[sources]]   # Kannada handwritten words
+name = "iiit_hw_kn"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_kn"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["kn"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_kn"
+
+[[sources]]   # Malayalam printed words
+name = "mozhi_ml"
+converter = "labelled_folder"
+root = "downloads/mozhi_ml"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ml"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_ml"
+
+[[sources]]   # Malayalam handwritten words
+name = "iiit_hw_ml"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_ml"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ml"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_ml"
+
+[[sources]]   # Urdu printed words
+name = "mozhi_ur"
+converter = "labelled_folder"
+root = "downloads/mozhi_ur"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ur"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_ur"
+
+[[sources]]   # Urdu handwritten words
+name = "iiit_hw_ur"
+converter = "labelled_folder"
+root = "downloads/iiit_hw_ur"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["ur"]
+script = "handwritten"
+level = "word"
+out_dir = "outputs/data/crops/iiit_hw_ur"
+
+[[sources]]   # Assamese printed words
+name = "mozhi_as"
+converter = "labelled_folder"
+root = "downloads/mozhi_as"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["as"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_as"
+
+[[sources]]   # Manipuri printed words
+name = "mozhi_mni"
+converter = "labelled_folder"
+root = "downloads/mozhi_mni"
+label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
+separator = "	"
+langs = ["mni"]
+script = "printed"
+level = "word"
+out_dir = "outputs/data/crops/mozhi_mni"
+
+[[sources]]
+name = "icdar24_bn_words"
+converter = "icdar24"
+level = "word"
+words = "downloads/icdar24_bn_words/Word_Level_Training_Set/train.txt"
+separator = "	"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["bn"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_bn_words"
+
+[[sources]]
+name = "icdar24_bn_lines"
+converter = "icdar24"
+level = "line"
+words = "downloads/icdar24_bn_words/Word_Level_Training_Set/train.txt"
+pages = "downloads/icdar24_bn/Page_Level_Training_Set"
+separator = "	"
+line_words = [4, 10]
+word_gap = [0.25, 0.6]
+line_variants = 6
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["bn"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_bn_lines"
+
+[[sources]]
+name = "icdar24_bn_pages"
+converter = "icdar24"
+level = "region"
+pages = "downloads/icdar24_bn/Page_Level_Training_Set"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["bn"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_bn_pages"
+
+[[sources]]
+name = "icdar24_te_words"
+converter = "icdar24"
+level = "word"
+words = "downloads/icdar24_te_words/Word_Level_Training_Set/train.txt"
+separator = "	"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["te"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_te_words"
+
+[[sources]]
+name = "icdar24_te_lines"
+converter = "icdar24"
+level = "line"
+words = "downloads/icdar24_te_words/Word_Level_Training_Set/train.txt"
+pages = "downloads/icdar24_te/Page_Level_Training_Set"
+separator = "	"
+line_words = [4, 10]
+word_gap = [0.25, 0.6]
+line_variants = 6
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["te"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_te_lines"
+
+[[sources]]
+name = "icdar24_te_pages"
+converter = "icdar24"
+level = "region"
+pages = "downloads/icdar24_te/Page_Level_Training_Set"
+dev_fraction = 0.05
+test_fraction = 0.05
+langs = ["te"]
+script = "handwritten"
+out_dir = "outputs/data/crops/icdar24_te_pages"
+
 [[sources]]   # IAM handwritten English lines (Teklia's Parquet), writer-independent split 6,482 / 976 / 2,915
 name = "iam_lines"
 converter = "iam_parquet"

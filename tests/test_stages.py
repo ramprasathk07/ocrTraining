@@ -20,7 +20,7 @@ def test_stage_tree_from_configs():
     lines = tree(stages)
     assert lines[0].startswith("base")
     ids = [line.split(":")[0].strip("└─ ").strip() for line in lines if "└─" in line]
-    assert ids == ["1A", "1B", "1C"]
+    assert ids == ["1A", "1B", "1C", "1M"]  # 1C and 1M both branch from 1B
 
 
 def test_stage_tree_problems_are_reported():

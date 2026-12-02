@@ -33,11 +33,22 @@ LORA = {
     "1a_printed": (ATTENTION, (8, 16), (16, 32)),
     "1b_handwritten": (ATTENTION + ENCODER_MLP, (32, 64), (32, 64)),  # more data, two languages
     "1c_joint": (ATTENTION, (8, 16), (16, 32)),
+    # 11 more scripts: the decoder's shared experts learn to write them
+    "1m_multilingual": (
+        ATTENTION + ENCODER_MLP + ["model.layers.3.mlp.shared_experts.up_proj"],
+        (32, 64),
+        (32, 64),
+    ),
 }
 
 
-def test_three_stage1_configs_exist():
-    assert [p.name for p in STAGE1] == ["1a_printed.toml", "1b_handwritten.toml", "1c_joint.toml"]
+def test_stage1_configs_exist():
+    assert [p.name for p in STAGE1] == [
+        "1a_printed.toml",
+        "1b_handwritten.toml",
+        "1c_joint.toml",
+        "1m_multilingual.toml",
+    ]
 
 
 @pytest.mark.parametrize("path", STAGE1, ids=lambda p: p.stem)
@@ -61,6 +72,7 @@ def test_stages_chain_from_each_other():
         ("1A", "base"),
         ("1B", "1A"),
         ("1C", "1B"),
+        ("1M", "1B"),
     ]
     # each stage starts from the merged output of the stage it names
     by_id = {c.stage.id: c for c in configs}
