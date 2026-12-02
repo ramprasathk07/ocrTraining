@@ -17,6 +17,7 @@ import torch
 from dataEngine.tasks import get_task, read_split
 from models.deepseek_ocr.inputs import IGNORE_INDEX, collate, encode_sample, load_image
 from models.deepseek_ocr.loader import load_model
+from models.deepseek_ocr.train_forward import official_moe
 from training.config import RunConfig
 from training.inventory import count_by_component
 
@@ -53,8 +54,8 @@ def _loss_and_grads(model, forward, batch: dict) -> tuple[float, dict[str, torch
 
 
 def _compare_forwards(model, batch: dict, cfg: RunConfig) -> dict:
-    """S10: batched vision + labelled-positions LM head (train_forward.py) against the official
-    forward on one batch: same loss and the same LoRA gradient direction in every group.
+    """S10: batched vision, labelled-positions LM head and sorted MoE (train_forward.py) against
+    the official forward on one batch: same loss, same LoRA gradient direction in every group.
     Dropout is off for both, so they see the same network."""
     dropouts = [m for m in model.modules() if isinstance(m, torch.nn.Dropout)]
     rates = [m.p for m in dropouts]
@@ -62,9 +63,10 @@ def _compare_forwards(model, batch: dict, cfg: RunConfig) -> dict:
         m.p = 0.0
     try:
         fast_loss, fast = _loss_and_grads(model, model, batch)
-        official_loss, official = _loss_and_grads(
-            model, model.get_base_model().forward.official, batch
-        )
+        with official_moe():
+            official_loss, official = _loss_and_grads(
+                model, model.get_base_model().forward.official, batch
+            )
     finally:
         for m, p in zip(dropouts, rates, strict=True):
             m.p = p

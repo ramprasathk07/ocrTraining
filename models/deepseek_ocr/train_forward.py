@@ -5,10 +5,16 @@ one image at a time, and DeepseekOCR2ForCausalLM.forward takes the LM head and a
 cross-entropy over every position, image and prompt included. With labels, this forward
 - sends every same-size view of the micro-batch through SAM → DeepEncoder V2 → projector in one
   call (tiles, global view, separator stay in the official order per sample);
-- runs the LM head only at positions that have a label (a crop has ~10 of ~300).
+- runs the LM head only at positions that have a label (a crop has ~10 of ~300);
+- runs each decoder MoE layer's experts on tokens sorted by expert: one GPU sync per layer
+  instead of two per expert (the official training loop indexes with a boolean mask per expert).
 The loss is the official one up to float summation order (smoke S10). Without labels
 (generation) the official forward runs unchanged.
 """
+
+import contextlib
+import sys
+import types
 
 import torch
 from torch.nn import functional
@@ -66,6 +72,44 @@ def training_loss(model, input_ids, attention_mask, labels, images, images_seq_m
     return functional.cross_entropy(logits, labels[:, 1:][scored])
 
 
+_FAST_MOE = {"on": True}
+
+
+@contextlib.contextmanager
+def official_moe():
+    """Run the official MoE expert loop inside this block (smoke S10 compares the two)."""
+    _FAST_MOE["on"] = False
+    try:
+        yield
+    finally:
+        _FAST_MOE["on"] = True
+
+
+def moe_forward(self, hidden_states):
+    """DeepseekV2MoE.forward with the training branch on expert-sorted tokens.
+
+    Same routing, expert MLPs, fp32 weighting and auxiliary loss as the official loop.
+    """
+    if not (self.training and _FAST_MOE["on"]):
+        return self.official_forward(hidden_states)
+    identity, shape = hidden_states, hidden_states.shape
+    topk_idx, topk_weight, aux_loss = self.gate(hidden_states)
+    tokens = hidden_states.view(-1, shape[-1])
+    expert_of = topk_idx.view(-1)
+    order = expert_of.argsort()
+    token_of = order // self.num_experts_per_tok
+    counts = expert_of.bincount(minlength=len(self.experts)).tolist()  # the one sync
+    chunks = tokens[token_of].split(counts)
+    outputs = [e(x) for e, x in zip(self.experts, chunks, strict=True) if x.shape[0]]
+    weighted = torch.cat(outputs) * topk_weight.view(-1)[order].unsqueeze(-1)
+    y = torch.zeros(tokens.shape, dtype=weighted.dtype, device=tokens.device)
+    y = y.index_add_(0, token_of, weighted).to(hidden_states.dtype).view(shape)
+    y = sys.modules[type(self).__module__].AddAuxiliaryLoss.apply(y, aux_loss)
+    if self.config.n_shared_experts is not None:
+        y = y + self.shared_experts(identity)
+    return y
+
+
 def use_fast_training_forward(model) -> None:
     """Route the loaded model's forward through training_loss whenever labels are given.
 
@@ -90,3 +134,7 @@ def use_fast_training_forward(model) -> None:
 
     forward.official = official  # smoke S10 compares the two
     model.forward = forward
+    for module in model.modules():
+        if type(module).__name__ == "DeepseekV2MoE":
+            module.official_forward = module.forward
+            module.forward = types.MethodType(moe_forward, module)

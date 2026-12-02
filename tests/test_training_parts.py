@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from models.deepseek_ocr.loader import allow_vision_gradients, silence_model_prints
-from models.deepseek_ocr.train_forward import image_features, use_fast_training_forward
+from models.deepseek_ocr.train_forward import image_features, moe_forward, use_fast_training_forward
 from training.__main__ import FinalModelWandbCallback, LossOnBar
 from training.config import load_config
 from training.inventory import component_of
@@ -177,8 +177,48 @@ def test_batched_image_features_keep_the_official_order_per_sample():
 
 
 def test_fast_forward_leaves_generation_on_the_official_forward():
-    model = types.SimpleNamespace(forward=lambda *args, **kwargs: "official")
+    class Official(torch.nn.Module):
+        def forward(self, *args, **kwargs):
+            return "official"
+
+    model = Official()
     use_fast_training_forward(model)
     assert model.forward(input_ids=torch.ones(1, 2)) == "official"
     cached = {"labels": torch.ones(1, 2), "past_key_values": ()}  # a generation step
     assert model.forward(input_ids=torch.ones(1, 2), **cached) == "official"
+
+
+class AddAuxiliaryLoss:  # stands in for the model module's own: moe_forward looks it up there
+    apply = staticmethod(lambda y, aux_loss: y)
+
+
+class _FakeMoE(torch.nn.Module):
+    """The attributes moe_forward reads from DeepseekV2MoE: 6 experts, top-2, fixed routing."""
+
+    def __init__(self, topk_idx, topk_weight):
+        super().__init__()
+        self.experts = torch.nn.ModuleList(torch.nn.Linear(4, 4) for _ in range(6))
+        self.num_experts_per_tok = 2
+        self.config = types.SimpleNamespace(n_shared_experts=None)
+        self.gate = lambda hidden: (topk_idx, topk_weight, None)
+
+
+def test_sorted_moe_matches_the_official_expert_loop():
+    torch.manual_seed(0)
+    topk_idx = torch.tensor([[0, 3], [3, 5], [0, 1], [5, 3], [2, 0]])  # expert 4 gets nothing
+    topk_weight = torch.rand(5, 2)
+    moe = _FakeMoE(topk_idx, topk_weight).train()
+    x = torch.randn(1, 5, 4, requires_grad=True)
+
+    hidden = x.view(-1, 4).repeat_interleave(2, dim=0)  # the official training branch
+    y = torch.empty_like(hidden)
+    flat = topk_idx.view(-1)
+    for i, expert in enumerate(moe.experts):
+        y[flat == i] = expert(hidden[flat == i])
+    official = (y.view(5, 2, 4) * topk_weight.unsqueeze(-1)).sum(dim=1).view(1, 5, 4)
+    (official_grad,) = torch.autograd.grad(official.sum(), x)
+
+    fast = moe_forward(moe, x)
+    (fast_grad,) = torch.autograd.grad(fast.sum(), x)
+    torch.testing.assert_close(fast, official)
+    torch.testing.assert_close(fast_grad, official_grad)
