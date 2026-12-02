@@ -28,11 +28,11 @@ FROZEN = [  # real module names from the OCR-2 inventory
     "lm_head",
 ]
 ATTENTION = DECODER_ATTENTION + ENCODER_ATTENTION
-# what each Stage 1 config adapts, and the encoder group's (rank, alpha)
+# what each Stage 1 config adapts, the encoder group's and the decoder's (rank, alpha)
 LORA = {
-    "1a_printed": (ATTENTION, (8, 16)),
-    "1b_handwritten": (ATTENTION + ENCODER_MLP, (32, 64)),  # handwriting: more on the vision side
-    "1c_joint": (ATTENTION, (8, 16)),
+    "1a_printed": (ATTENTION, (8, 16), (16, 32)),
+    "1b_handwritten": (ATTENTION + ENCODER_MLP, (32, 64), (32, 64)),  # more data, two languages
+    "1c_joint": (ATTENTION, (8, 16), (16, 32)),
 }
 
 
@@ -43,13 +43,13 @@ def test_three_stage1_configs_exist():
 @pytest.mark.parametrize("path", STAGE1, ids=lambda p: p.stem)
 def test_stage1_lora_targets(path):
     cfg = load_config(path)
-    targets, encoder_rank = LORA[path.stem]
+    targets, encoder_rank, decoder_rank = LORA[path.stem]
     target = re.compile(cfg.lora.target_modules)
     assert {n for n in ATTENTION + ENCODER_MLP + FROZEN if target.fullmatch(n)} == set(targets)
 
     (encoder,) = cfg.lora.groups
     assert (encoder.r, encoder.alpha, encoder.learning_rate) == (*encoder_rank, 5e-5)
-    assert (cfg.lora.r, cfg.lora.alpha, cfg.train.learning_rate) == (16, 32, 1e-4)
+    assert (cfg.lora.r, cfg.lora.alpha, cfg.train.learning_rate) == (*decoder_rank, 1e-4)
     # PEFT matches rank_pattern keys as a name suffix: r".*\.{key}$"
     suffix = re.compile(rf".*\.{encoder.pattern}$")
     assert {n for n in targets if suffix.match(n)} == {n for n in targets if "qwen2_model" in n}
