@@ -1,6 +1,7 @@
-# Stage 1M — multilingual: the 1B mix plus printed and handwritten words in 11 more Indian
-# languages (Bengali, Gujarati, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Urdu; printed
-# only: Assamese, Manipuri) and ICDAR 2024 Bengali / Telugu words, lines and pages.
+# Stage 1M — multilingual: the 1B mix plus handwritten and printed words in Bengali, Gujarati,
+# Punjabi, Odia, Tamil and printed Telugu (the languages downloaded before the MI300X switch;
+# Kannada, Malayalam, Urdu, Assamese, Manipuri and ICDAR Bengali / Telugu are configured in
+# configs/data/training_data.toml for a later run).
 # Starts from a 1B checkpoint, merged:
 #   python -m training --config configs/stage1/1b_handwritten.toml --merge outputs/runs/stage1b_handwritten/checkpoint-N
 #   torchrun --nproc_per_node=1 -m training --config configs/stage1/1m_multilingual.toml --smoke
@@ -10,11 +11,11 @@ name = "stage1m_multilingual"
 
 [stage]
 id = "1M"
-description = "1B mix + printed and handwritten words in 11 more Indian languages"
+description = "1B mix + handwritten and printed words in 6 more Indian languages"
 starts_from = "1B"
 
 [model]   # start: the 1B checkpoint the MI300X reached before the switch, merged
-name_or_path = "outputs/runs/stage1b_handwritten/checkpoint-2500/merged"
+name_or_path = "outputs/runs/stage1b_handwritten/checkpoint-2000/merged"   # dev loss 0.474
 revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
 attn_implementation = "eager"   # MI300X (ROCm): no flash-attn build
 
@@ -40,7 +41,7 @@ output_dir = "outputs/runs/stage1m_multilingual"
 prompts_dir = "report/prompts/training"
 seed = 1234
 global_batch_size = 64
-per_device_batch_size = 64   # as 1B on the MI300X; check smoke S9 on the longest Telugu / Bengali pages
+per_device_batch_size = 64   # as 1B on the MI300X (the longest pages peak at 173 GB)
 learning_rate = 1e-4
 weight_decay = 0.01
 warmup_ratio = 0.03
@@ -51,8 +52,8 @@ logging_steps = 10
 save_steps = 500
 eval_steps = 1000
 
-[data]   # 360K × 2 = 720K samples, ~11,250 steps at batch 64 (~8 h on the MI300X)
-epoch_size = 360000
+[data]   # 300K × 2 = 600K samples, ~9,400 steps at batch 64 (~8 h on the MI300X)
+epoch_size = 300000
 num_epochs = 2
 dev_size = 3000
 max_target_tokens = 1536
@@ -132,169 +133,76 @@ path = "outputs/data/crops/mozhi_mr"
 share = 0.05
 task = "crop_ocr"
 
-# New languages at 60%: IIIT handwritten 3.2% each, Mozhi printed 2% each, ICDAR Bengali / Telugu 8.6%
+# New languages at 60% (downloaded before the switch): IIIT handwritten 7.2% each, Mozhi printed 4% each
+
 [[data.sources]]
 name = "iiit_hw_bn"
 path = "outputs/data/crops/iiit_hw_bn"
-share = 0.032
+share = 0.072
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_gu"
 path = "outputs/data/crops/iiit_hw_gu"
-share = 0.032
+share = 0.072
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_pa"
 path = "outputs/data/crops/iiit_hw_pa"
-share = 0.032
+share = 0.072
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_or"
 path = "outputs/data/crops/iiit_hw_or"
-share = 0.032
+share = 0.072
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_ta"
 path = "outputs/data/crops/iiit_hw_ta"
-share = 0.032
-task = "crop_ocr"
-
-[[data.sources]]
-name = "iiit_hw_te"
-path = "outputs/data/crops/iiit_hw_te"
-share = 0.032
-task = "crop_ocr"
-
-[[data.sources]]
-name = "iiit_hw_kn"
-path = "outputs/data/crops/iiit_hw_kn"
-share = 0.032
-task = "crop_ocr"
-
-[[data.sources]]
-name = "iiit_hw_ml"
-path = "outputs/data/crops/iiit_hw_ml"
-share = 0.032
-task = "crop_ocr"
-
-[[data.sources]]
-name = "iiit_hw_ur"
-path = "outputs/data/crops/iiit_hw_ur"
-share = 0.032
+share = 0.072
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_bn"
 path = "outputs/data/crops/mozhi_bn"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_gu"
 path = "outputs/data/crops/mozhi_gu"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_pa"
 path = "outputs/data/crops/mozhi_pa"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_or"
 path = "outputs/data/crops/mozhi_or"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_ta"
 path = "outputs/data/crops/mozhi_ta"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
 
 [[data.sources]]
 name = "mozhi_te"
 path = "outputs/data/crops/mozhi_te"
-share = 0.02
+share = 0.04
 task = "crop_ocr"
-
-[[data.sources]]
-name = "mozhi_kn"
-path = "outputs/data/crops/mozhi_kn"
-share = 0.02
-task = "crop_ocr"
-
-[[data.sources]]
-name = "mozhi_ml"
-path = "outputs/data/crops/mozhi_ml"
-share = 0.02
-task = "crop_ocr"
-
-[[data.sources]]
-name = "mozhi_ur"
-path = "outputs/data/crops/mozhi_ur"
-share = 0.02
-task = "crop_ocr"
-
-[[data.sources]]
-name = "mozhi_as"
-path = "outputs/data/crops/mozhi_as"
-share = 0.02
-task = "crop_ocr"
-
-[[data.sources]]
-name = "mozhi_mni"
-path = "outputs/data/crops/mozhi_mni"
-share = 0.02
-task = "crop_ocr"
-
-[[data.sources]]
-name = "icdar24_bn_words"
-path = "outputs/data/crops/icdar24_bn_words"
-share = 0.026
-task = "crop_ocr"
-
-[[data.sources]]
-name = "icdar24_bn_lines"
-path = "outputs/data/crops/icdar24_bn_lines"
-share = 0.015
-task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
-
-[[data.sources]]
-name = "icdar24_bn_pages"
-path = "outputs/data/crops/icdar24_bn_pages"
-share = 0.005
-task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
-
-[[data.sources]]
-name = "icdar24_te_words"
-path = "outputs/data/crops/icdar24_te_words"
-share = 0.026
-task = "crop_ocr"
-
-[[data.sources]]
-name = "icdar24_te_lines"
-path = "outputs/data/crops/icdar24_te_lines"
-share = 0.015
-task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
-
-[[data.sources]]
-name = "icdar24_te_pages"
-path = "outputs/data/crops/icdar24_te_pages"
-share = 0.005
-task = "crop_ocr"
-image = { base_size = 1024, image_size = 1024, crop_mode = false }
 
 [smoke]   # the longest samples, so S9 measures the worst-case memory
-path = "outputs/data/crops/icdar24_te_pages"
+path = "outputs/data/crops/icdar24_hw_pages"
 task = "crop_ocr"
 samples = 8
 steps = 30
@@ -387,34 +295,6 @@ limit = 300
 max_new_tokens = 1536
 
 [[eval.sources]]
-name = "iiit_hw_te"
-path = "outputs/data/crops/iiit_hw_te"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "iiit_hw_kn"
-path = "outputs/data/crops/iiit_hw_kn"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "iiit_hw_ml"
-path = "outputs/data/crops/iiit_hw_ml"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "iiit_hw_ur"
-path = "outputs/data/crops/iiit_hw_ur"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
 name = "mozhi_bn"
 path = "outputs/data/crops/mozhi_bn"
 task = "crop_ocr"
@@ -452,55 +332,6 @@ max_new_tokens = 1536
 [[eval.sources]]
 name = "mozhi_te"
 path = "outputs/data/crops/mozhi_te"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "mozhi_kn"
-path = "outputs/data/crops/mozhi_kn"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "mozhi_ml"
-path = "outputs/data/crops/mozhi_ml"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "mozhi_ur"
-path = "outputs/data/crops/mozhi_ur"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "mozhi_as"
-path = "outputs/data/crops/mozhi_as"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "mozhi_mni"
-path = "outputs/data/crops/mozhi_mni"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "icdar24_bn_words"
-path = "outputs/data/crops/icdar24_bn_words"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "icdar24_te_words"
-path = "outputs/data/crops/icdar24_te_words"
 task = "crop_ocr"
 limit = 300
 max_new_tokens = 1536
