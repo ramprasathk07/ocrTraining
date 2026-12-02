@@ -1,5 +1,5 @@
 # Stage 1M — multilingual: the 1B mix plus handwritten and printed words in Bengali, Gujarati,
-# Punjabi, Odia, Tamil and printed Telugu (the languages downloaded before the MI300X switch;
+# Punjabi, Tamil, and printed Odia and Telugu (the languages downloaded before the MI300X switch;
 # Kannada, Malayalam, Urdu, Assamese, Manipuri and ICDAR Bengali / Telugu are configured in
 # configs/data/training_data.toml for a later run).
 # Starts from a 1B checkpoint, merged:
@@ -133,36 +133,31 @@ path = "outputs/data/crops/mozhi_mr"
 share = 0.05
 task = "crop_ocr"
 
-# New languages at 60% (downloaded before the switch): IIIT handwritten 7.2% each, Mozhi printed 4% each
+# New languages at 60% (downloaded before the switch): IIIT handwritten 9% each (Odia's val/test
+# archives came without images, so no Odia handwriting yet), Mozhi printed 4% each
 
 [[data.sources]]
 name = "iiit_hw_bn"
 path = "outputs/data/crops/iiit_hw_bn"
-share = 0.072
+share = 0.09
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_gu"
 path = "outputs/data/crops/iiit_hw_gu"
-share = 0.072
+share = 0.09
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_pa"
 path = "outputs/data/crops/iiit_hw_pa"
-share = 0.072
-task = "crop_ocr"
-
-[[data.sources]]
-name = "iiit_hw_or"
-path = "outputs/data/crops/iiit_hw_or"
-share = 0.072
+share = 0.09
 task = "crop_ocr"
 
 [[data.sources]]
 name = "iiit_hw_ta"
 path = "outputs/data/crops/iiit_hw_ta"
-share = 0.072
+share = 0.09
 task = "crop_ocr"
 
 [[data.sources]]
@@ -276,13 +271,6 @@ max_new_tokens = 1536
 [[eval.sources]]
 name = "iiit_hw_pa"
 path = "outputs/data/crops/iiit_hw_pa"
-task = "crop_ocr"
-limit = 300
-max_new_tokens = 1536
-
-[[eval.sources]]
-name = "iiit_hw_or"
-path = "outputs/data/crops/iiit_hw_or"
 task = "crop_ocr"
 limit = 300
 max_new_tokens = 1536
