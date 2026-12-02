@@ -34,6 +34,25 @@ def allow_vision_gradients(model) -> None:
     sys.modules[type(model.model).__module__].torch = _TorchWithoutNoGrad()
 
 
+def sam_in_math_attention(model) -> None:
+    """SAM's attention in the MATH SDPA backend.
+
+    ROCm's memory-efficient kernel gets SAM's relative-position bias wrong (MI300X, torch
+    2.6.0+rocm6.2.4: SAM features at cosine 0.82 against MATH; CUDA is fine). DeepEncoder V2
+    agrees with MATH (0.9999), so it keeps the faster kernel.
+    """
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    sam = model.model.sam_model
+    forward = sam.forward
+
+    def math_forward(*args, **kwargs):
+        with sdpa_kernel(SDPBackend.MATH):
+            return forward(*args, **kwargs)
+
+    sam.forward = math_forward
+
+
 def silence_model_prints(model) -> None:
     """The official forward prints feature shapes for every image: thousands of lines per run."""
     sys.modules[type(model.model).__module__].print = lambda *args, **kwargs: None
@@ -82,9 +101,7 @@ def load_model(cfg: ModelConfig, adapter: Path | None = None):
             "input encoding exists"
         )
     if torch.version.hip:
-        # ROCm's memory-efficient SDPA gets SAM's relative-position bias wrong (MI300X, torch
-        # 2.6.0+rocm6.2.4: SAM features at cosine 0.82 against the MATH backend; CUDA is fine)
-        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        sam_in_math_attention(model)
     allow_vision_gradients(model)
     silence_model_prints(model)
     use_fast_training_forward(model)  # with labels only: generation keeps the official forward
