@@ -22,7 +22,7 @@ from transformers.modeling_outputs import CausalLMOutputWithPast
 
 from models.deepseek_ocr.inputs import IGNORE_INDEX
 
-SAM_CHUNK = 16  # SAM is frozen (no graph); chunks bound the MATH attention memory on ROCm
+SAM_CHUNK = 4  # SAM is frozen (no graph); chunks bound MATH attention memory on ROCm
 
 
 def image_features(model, images: list[tuple[torch.Tensor, torch.Tensor]]) -> list[torch.Tensor]:
