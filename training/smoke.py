@@ -43,6 +43,47 @@ def _group_of(name: str, cfg: RunConfig) -> str:
     return next((g.pattern for g in cfg.lora.groups if re.search(g.pattern, name)), "default")
 
 
+def _loss_and_grads(model, forward, batch: dict) -> tuple[float, dict[str, torch.Tensor]]:
+    model.zero_grad()
+    loss = forward(**batch).loss
+    loss.backward()
+    grads = {n: p.grad.float().flatten() for n, p in model.named_parameters() if p.grad is not None}
+    model.zero_grad()
+    return loss.item(), grads
+
+
+def _compare_forwards(model, batch: dict, cfg: RunConfig) -> dict:
+    """S10: batched vision + labelled-positions LM head (train_forward.py) against the official
+    forward on one batch: same loss and the same LoRA gradient direction in every group.
+    Dropout is off for both, so they see the same network."""
+    dropouts = [m for m in model.modules() if isinstance(m, torch.nn.Dropout)]
+    rates = [m.p for m in dropouts]
+    for m in dropouts:
+        m.p = 0.0
+    try:
+        fast_loss, fast = _loss_and_grads(model, model, batch)
+        official_loss, official = _loss_and_grads(
+            model, model.get_base_model().forward.official, batch
+        )
+    finally:
+        for m, p in zip(dropouts, rates, strict=True):
+            m.p = p
+    cosine: dict[str, float] = {}
+    for group in {_group_of(n, cfg) for n in official}:
+        names = [n for n in official if _group_of(n, cfg) == group]
+        a = torch.cat([fast[n] for n in names])
+        b = torch.cat([official[n] for n in names])
+        cosine[group] = torch.nn.functional.cosine_similarity(a, b, dim=0).item()
+    return {
+        "pass": abs(fast_loss - official_loss) < 1e-2 * max(1.0, abs(official_loss))
+        and set(fast) == set(official)
+        and min(cosine.values()) > 0.99,
+        "fast_loss": fast_loss,
+        "official_loss": official_loss,
+        "grad_cosine_per_group": cosine,
+    }
+
+
 def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
     """`model` is the LoRA-wrapped model from training.__main__ (not yet on a device)."""
     root, task = cfg.smoke.image_root, get_task(cfg.smoke.task)
@@ -102,6 +143,8 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
         "loss": loss.item(),
         "lora_tensors_with_grad_per_group": with_grad,
     }
+
+    checks["S10_fast_forward"] = _compare_forwards(model, batch, cfg)
 
     # S7: a few steps on the same batch must drive the loss down.
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-3)

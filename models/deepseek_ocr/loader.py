@@ -7,6 +7,8 @@ from pathlib import Path
 
 import torch
 
+from models.deepseek_ocr.train_forward import use_fast_training_forward
+
 # Decoder attention: the model code maps only these two ("mha_eager" / "mha_flash_attention_2").
 # DeepEncoder V2 always uses sdpa internally.
 ATTENTION_IMPLEMENTATIONS = ("eager", "flash_attention_2")
@@ -81,6 +83,7 @@ def load_model(cfg: ModelConfig, adapter: Path | None = None):
         )
     allow_vision_gradients(model)
     silence_model_prints(model)
+    use_fast_training_forward(model)  # with labels only: generation keeps the official forward
     if adapter is not None:
         from peft import PeftModel
 

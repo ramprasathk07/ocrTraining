@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from models.deepseek_ocr.loader import allow_vision_gradients, silence_model_prints
+from models.deepseek_ocr.train_forward import image_features, use_fast_training_forward
 from training.__main__ import FinalModelWandbCallback, LossOnBar
 from training.config import load_config
 from training.inventory import component_of
@@ -136,3 +137,48 @@ def test_wandb_final_model_upload_survives_eval_strategy_steps(repo_tmp, monkeyp
 
     assert uploaded == [["final_model"]]
     assert args.eval_strategy == "steps"  # restored for anything that runs after
+
+
+def _fake_vision_model(calls: list):
+    """sam → 2 tokens holding each view's id; encoder identity; projector to width 3."""
+
+    def sam(x):
+        calls.append(tuple(x.shape))
+        return x[:, 0, 0, :2].unsqueeze(-1)
+
+    core = types.SimpleNamespace(
+        sam_model=sam,
+        qwen2_model=lambda x: x,
+        projector=lambda x: x.expand(-1, -1, 3),
+        view_seperator=torch.full((3,), 9.0),
+    )
+    return types.SimpleNamespace(model=core)
+
+
+def _view(view_id: float, size: int, n: int = 1) -> torch.Tensor:
+    return torch.full((n, 3, size, size), view_id)
+
+
+def test_batched_image_features_keep_the_official_order_per_sample():
+    calls = []
+    model = _fake_vision_model(calls)
+    tiles = torch.cat([_view(2, 768), _view(3, 768)])
+    images = [
+        (torch.zeros(1, 3, 1024, 1024), _view(1, 768)),  # word: no tiles
+        (tiles, _view(4, 1024)),  # page: two tiles + global view
+        (torch.zeros(1, 3, 1024, 1024), _view(5, 1024)),  # line at 1024
+    ]
+
+    out = image_features(model, images)
+
+    ids = [f[:, 0].tolist() for f in out]
+    assert ids == [[1, 1, 9], [2, 2, 3, 3, 4, 4, 9], [5, 5, 9]]
+    assert sorted(calls) == [(2, 3, 1024, 1024), (3, 3, 768, 768)]  # one call per view size
+
+
+def test_fast_forward_leaves_generation_on_the_official_forward():
+    model = types.SimpleNamespace(forward=lambda *args, **kwargs: "official")
+    use_fast_training_forward(model)
+    assert model.forward(input_ids=torch.ones(1, 2)) == "official"
+    cached = {"labels": torch.ones(1, 2), "past_key_values": ()}  # a generation step
+    assert model.forward(input_ids=torch.ones(1, 2), **cached) == "official"
