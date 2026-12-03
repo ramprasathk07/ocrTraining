@@ -13,6 +13,7 @@ The loss is the official one up to float summation order (smoke S10). Without la
 """
 
 import contextlib
+import functools
 import sys
 import types
 
@@ -120,6 +121,7 @@ def use_fast_training_forward(model) -> None:
     """
     official = model.forward
 
+    @functools.wraps(official)  # generate() checks its kwargs against forward's signature
     def forward(*args, labels=None, images=None, images_seq_mask=None, **kwargs):
         if labels is None or args or kwargs.get("past_key_values") is not None:
             return official(

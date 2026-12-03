@@ -1,4 +1,5 @@
 import contextlib
+import inspect
 import io
 import sys
 import types
@@ -178,11 +179,13 @@ def test_batched_image_features_keep_the_official_order_per_sample():
 
 def test_fast_forward_leaves_generation_on_the_official_forward():
     class Official(torch.nn.Module):
-        def forward(self, *args, **kwargs):
+        def forward(self, input_ids=None, images_spatial_crop=None, **kwargs):
             return "official"
 
     model = Official()
     use_fast_training_forward(model)
+    # generate() rejects kwargs that are not in forward's signature
+    assert "images_spatial_crop" in inspect.signature(model.forward).parameters
     assert model.forward(input_ids=torch.ones(1, 2)) == "official"
     cached = {"labels": torch.ones(1, 2), "past_key_values": ()}  # a generation step
     assert model.forward(input_ids=torch.ones(1, 2), **cached) == "official"
