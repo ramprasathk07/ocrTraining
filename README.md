@@ -7,7 +7,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)](pyproject.toml)
 [![Base model](https://img.shields.io/badge/base-DeepSeek--OCR%202%20%283B%20MoE%29-4d6bfe)](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2)
 [![Fine-tuning](https://img.shields.io/badge/fine--tuning-LoRA%20%28PEFT%29-f47230)](training/README.md)
-[![Stage](https://img.shields.io/badge/stage%201A-done-2ea44f)](#results)
+[![Stage](https://img.shields.io/badge/stage%201M-done-2ea44f)](#results)
 
 [Results](#results) · [Recipe](#training-recipe) · [Roadmap](#roadmap) · [Quickstart](#quickstart) · [Evaluation](#evaluation) · [Docs](#documentation) · [Reports](#training-reports)
 
@@ -15,18 +15,67 @@
 
 ## News
 
+- **2026-12-02** · Stage 1M (multilingual) finished: 6,250 steps on one AMD MI300X in about 7 hours. The model now reads printed Bengali, Gujarati, Punjabi, Odia, Tamil and Telugu words and handwritten Bengali, Gujarati, Punjabi and Tamil words. On held-out dev words, mean CER fell from 119% to **3.9%** (new printed) and from 136% to **11.1%** (new handwritten). Hindi, Marathi and English did not get worse: their mean CER went from 7.9% to **5.4%**.
+- **2026-12-02** · Stage 1B (handwritten Hindi + English) on the MI300X was stopped at step 2,162 of 13,594 so that 1M could run while the server was available. 1M starts from 1B checkpoint-2000 (dev loss 0.474).
 - **2026-11-28** · Stage 1A (printed Hindi) finished: 2,500 steps on one L4. On held-out printed words, CER fell from 1,442% (untrained) to **4.0%**, WER to **9.0%**, and exact match rose from 0.5% to **91.0%**.
 - **2026-11-19** · Untrained baseline measured on the test data.
 
 ## Introduction
 
-HindiDoc-OCR fine-tunes [DeepSeek-OCR 2](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2) (3B MoE) to read Hindi and English documents, printed and handwritten. For each page the model returns **grounded bilingual blocks**: box, layout label, reading order, source text and English translation. A separate renderer rebuilds the translated PDF from them.
+HindiDoc-OCR fine-tunes [DeepSeek-OCR 2](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2) (3B MoE) to read Hindi and English documents, printed and handwritten. For each page the model returns **grounded bilingual blocks**: box, layout label, reading order, source text and English translation. A separate renderer rebuilds the translated PDF from them. Stage 1M extends word reading to six more Indian languages: Bengali, Gujarati, Punjabi, Odia, Tamil and Telugu.
 
 - **Staged LoRA training:** words, then lines and handwriting, then whole pages, then translation. Each stage trains a fresh adapter on the previous merged checkpoint.
 - **Indic-aware evaluation:** every checkpoint is scored against the untrained model with CER, akshara error rate (AER), WER, matra error rate, 1 − NED, exact match and latency, with pass/fail gates per stage.
 - **Reproducible from 1 to N GPUs:** the config fixes the global batch and the whole sample plan, so 1 GPU and 8 GPUs train the same recipe.
 
 ## Results
+
+### Stage 1M: six more Indian languages
+
+Scored on public dev data that was never trained on: the official val splits of the [Mozhi](https://ilocr.iiit.ac.in/dataset/7/) printed word sets and the [IIIT-INDIC-HW-WORDS](https://ilocr.iiit.ac.in/) handwritten word sets, 200 words per language, plus 200 [IAM](https://fki.tic.heia-fr.ch/databases/iam-handwriting-database) English handwritten lines. Words use one 768 px view and lines one padded 1024 px view, with greedy decoding at batch 1 on an RTX 3060. "Start" is the 1B checkpoint-2000 that 1M trained from.
+
+| CER % (dev, 200 each) | Start | 1200 | 2400 | 3600 | 4800 | **6250** | Exact match %, start → 6250 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| *New handwritten* | | | | | | | |
+| Bengali handwritten | 111.6 | 35.5 | 27.0 | 23.8 | 21.3 | **19.9** | 0.0 → 50.0 |
+| Gujarati handwritten | 108.4 | 26.9 | 17.2 | 14.6 | 11.7 | **11.7** | 0.0 → 60.0 |
+| Punjabi handwritten | 113.6 | 15.6 | 11.5 | 7.5 | 6.7 | **5.7** | 0.0 → 79.5 |
+| Tamil handwritten | 209.6 | 18.6 | 12.8 | 8.6 | 7.6 | **6.9** | 0.0 → 67.5 |
+| *New printed* | | | | | | | |
+| Bengali printed | 117.5 | 10.9 | 6.9 | 4.2 | 3.3 | **2.9** | 8.0 → 91.0 |
+| Gujarati printed | 105.3 | 9.3 | 5.8 | 4.4 | 4.2 | **4.1** | 1.0 → 90.5 |
+| Punjabi printed | 109.3 | 8.3 | 4.4 | 3.1 | 2.2 | **2.9** | 5.0 → 96.5 |
+| Odia printed | 109.6 | 20.3 | 9.2 | 6.2 | 4.4 | **5.0** | 10.5 → 90.0 |
+| Tamil printed | 157.5 | 9.6 | 6.3 | 5.0 | 4.4 | **3.9** | 0.5 → 84.0 |
+| Telugu printed | 115.3 | 15.7 | 9.6 | 6.4 | 4.7 | **4.7** | 2.5 → 86.5 |
+| *Kept from 1B* | | | | | | | |
+| Hindi handwritten | 16.1 | 18.2 | 13.2 | 10.8 | 10.7 | **10.9** | 59.0 → 66.5 |
+| Hindi printed | 3.0 | 2.9 | 2.9 | 2.5 | 3.0 | **2.3** | 94.0 → 93.0 |
+| Marathi printed | 2.7 | 2.3 | 1.3 | 1.9 | 1.3 | **1.5** | 92.5 → 94.5 |
+| English handwritten lines | 9.8 | 8.2 | 7.9 | 7.6 | 7.0 | **6.9** | 31.0 → 39.5 |
+
+**Training curves.** Loss is logged every 10 steps. Dev loss is measured every 600 steps on 3,000 held-out samples covering every language. The dashed line marks the start of epoch 2.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/training-1m-dark.png">
+  <img alt="Stage 1M training: loss falls from 3.55 to about 0.22 over 6,250 steps. Dev loss falls at every measurement: 0.568, 0.436, 0.383, 0.340, 0.314, 0.296, 0.285, 0.274, 0.267 and 0.267 at steps 600 to 6000. The learning rate warms up to 1e-4 and decays on a cosine to zero" src="assets/training-1m.png">
+</picture>
+
+**CER per dev set, start against step 6250 (left), and mean CER per language group at each evaluated checkpoint (right).** CER above 100% is drawn at the edge and labelled with its value.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/eval-1m-dark.png">
+  <img alt="Left: every new language starts above 100% CER (105 to 210) and ends between 2.9% and 5.0% printed and between 5.7% and 19.9% handwritten; Hindi, Marathi and English end at or below their start. Right: mean CER of the new handwritten group falls 136, 24.2, 17.1, 13.6, 11.8, 11.1; new printed 119, 12.4, 7.0, 4.9, 3.9, 3.9; kept languages 7.9, 7.9, 6.3, 5.7, 5.5, 5.4" src="assets/eval-1m.png">
+</picture>
+
+- **Every new script is learned.** The start model was never trained on these scripts and produces runaway output on them: CER 105–210%, exact match at most 10.5%. At step 6250, printed CER is 2.9–5.0% with 84–96.5% exact match, and handwritten CER is 5.7–19.9%.
+- **No forgetting.** Hindi handwritten CER went 16.1% → 10.9%, English lines 9.8% → 6.9%, Hindi printed 3.0% → 2.3% and Marathi 2.7% → 1.5%. Both Hindi gates pass from step 2400 on. At step 1200, handwritten Hindi was 2.2 points worse than the start (the gate allows 1.0); it had recovered by step 2400.
+- **Bengali handwriting is the hardest set:** 19.9% CER, 50% exact match.
+- **Gains have flattened.** From step 4800 to 6250, every source moves by at most 1.4 points, and dev loss goes from 0.274 to 0.267. Dev loss falls at every measurement, so there is no sign of overfitting.
+- **200 words per language is a small sample.** Differences of 1–2 CER points between nearby checkpoints are within noise (for example Punjabi printed: 2.2% at step 4800, 2.9% at step 6250).
+- **Latency:** 0.5–0.7 s per word and 0.9–1.0 s per line on the RTX 3060 (eager attention).
+
+Charts and numbers come from [`assets/make_charts_1m.py`](assets/make_charts_1m.py). Scores for every checkpoint and source are in [`assets/stage1m_dev_eval.json`](assets/stage1m_dev_eval.json).
 
 ### Stage 1A: printed Hindi words
 
@@ -86,13 +135,26 @@ Charts and numbers come from [`assets/make_charts.py`](assets/make_charts.py) (s
 
 Config: [`configs/stage1/1a_printed.toml`](configs/stage1/1a_printed.toml). The L4 run overrode four values: `epoch_size = 80000`, `per_device_batch_size = 32` (2 accumulation steps), `save_steps = 100`, `eval_steps = 500`.
 
+| Stage 1M | |
+|---|---|
+| Start | Stage 1B checkpoint-2000, merged (1A checkpoint-2500 + 2,000 steps of the 1B mix) |
+| Trainable | LoRA r32/α64, **24.8M parameters (0.73% of 3.39B)**: DeepEncoder V2 attention and MLP at LR 5e-5; decoder attention and MoE shared experts at LR 1e-4; dropout 0.05 |
+| Frozen | SAM, conv downsampler, projector, MoE router and routed experts, embeddings, LM head |
+| Data | 300K samples per epoch × 2 epochs = 600K. **60% new languages:** IIIT handwritten words in Bengali, Gujarati, Punjabi and Tamil (9% each) and Mozhi printed words in Bengali, Gujarati, Punjabi, Odia, Tamil and Telugu (4% each). **40% the 1B mix:** Hindi and English handwritten words, lines and pages, IAM lines, and Mozhi Hindi and Marathi printed words. Epoch 1 starts with 30% words only |
+| Image | words: one 768 × 768 view; lines and pages: one padded 1024 × 1024 view |
+| Optimisation | global batch 96 (48 × 2 accumulation steps), cosine schedule, 3% warmup, weight decay 0.01, gradient clip 1.0, no gradient checkpointing |
+| Hardware | 1 × AMD MI300X (192 GB, ROCm), 3–4 s per step, about 7 hours |
+
+Config: [`configs/stage1/1m_multilingual.toml`](configs/stage1/1m_multilingual.toml). Odia handwriting is left out because its val and test archives contain no images. On ROCm, SAM runs in math attention, because the memory-efficient SDPA kernel applied SAM's relative-position bias incorrectly.
+
 ## Roadmap
 
 | Stage | What the model learns | Status |
 |---|---|---|
 | 0 | Nothing: data, splits, baseline, smoke tests | ✅ Done |
 | 1A | Printed Hindi | ✅ Done (2026-11-28) |
-| 1B | Handwritten Hindi + English, lines and paragraphs | ⏭️ Next |
+| 1B | Handwritten Hindi + English, lines and paragraphs | 🟡 Partial: stopped at step 2,162 of 13,594 (2026-12-02); checkpoint-2000 started 1M |
+| 1M | Six more Indian languages: printed Bengali, Gujarati, Punjabi, Odia, Tamil, Telugu; handwritten Bengali, Gujarati, Punjabi, Tamil | ✅ Done (2026-12-02) |
 | 1C | Joint printed + handwritten replay with golden regions | ⏳ Planned |
 | 2 | Whole pages: boxes, labels, reading order, text | ⏳ Planned |
 | 3 | Hindi → English translation, text only (decoder branch) | ⏳ Planned |
@@ -238,6 +300,7 @@ base  (original model)
     └─ 1A: printed Hindi crops (public data only)
         └─ 1B: handwritten Hindi + English crops, separate adapter on 1A
             └─ 1C: joint printed + handwritten replay with golden regions
+            └─ 1M: 1B mix + handwritten and printed words in 6 more Indian languages
 ```
 
 Data sources can mix tasks and record kinds, and each source can set its own `image` mode (for example, tiles for pages).
@@ -298,9 +361,9 @@ models/deepseek_ocr/  model input encoding, loading, generation (shared by train
 training/             config → deterministic data plan → LoRA training (1..N GPUs)
 evaluation/           before/after runner (sharded), Indic + page metrics, report with gates
 tracking/             W&B + MLflow logging, switched on by keys in .env
-configs/              data/, stage1/ (1a_printed, 1b_handwritten, 1c_joint), eval/
+configs/              data/, stage1/ (1a_printed, 1b_handwritten, 1c_joint, 1m_multilingual), eval/
 tests/                pytest, CPU only, no model download
-assets/               README charts + make_charts.py (public dev scores only)
+assets/               README charts + make_charts.py, make_charts_1m.py (public dev scores only)
 outputs/              data, checkpoints, predictions (git-ignored)
 report/               evaluation reports (git-ignored); report/prompts/ tracked
 ```
@@ -342,4 +405,5 @@ Live training dashboards (loss, learning rate, every checkpoint's scores) are W&
 
 - [DeepSeek-OCR 2](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2) by DeepSeek-AI, the base model.
 - [Mozhi](https://ilocr.iiit.ac.in/dataset/7/) and [IIIT-HW](https://ilocr.iiit.ac.in/dataset/18/) from IIIT-Hyderabad CVIT (via `ilocr.iiit.ac.in`), and [AI4Bharat](https://ai4bharat.iitm.ac.in/), for the public Indic OCR data.
+- The [IAM Handwriting Database](https://fki.tic.heia-fr.ch/databases/iam-handwriting-database) (University of Bern), for English handwritten lines.
 - Hugging Face [Transformers](https://github.com/huggingface/transformers) and [PEFT](https://github.com/huggingface/peft).

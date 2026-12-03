@@ -103,7 +103,9 @@ def _ema(ys: list[float], alpha: float = 0.1) -> list[float]:
     return out
 
 
-def training_chart(h: dict, t: dict, path: Path, steps_per_epoch: int) -> None:
+def training_chart(
+    h: dict, t: dict, path: Path, steps_per_epoch: int, dev_label: str = "2,000 held-out words"
+) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(13, 3.8), facecolor=t["surface"])
     blue, orange = t["series"]
     xs, ys = zip(*h["train/loss"], strict=True)
@@ -115,7 +117,7 @@ def training_chart(h: dict, t: dict, path: Path, steps_per_epoch: int) -> None:
     _label_end(ax, xs, smooth, f"train {smooth[-1]:.3f}", blue, t, dy=-10)
     dx, dy = zip(*h["eval/loss"], strict=True)
     dot = {"marker": "o", "ms": 8, "mec": t["surface"], "mew": 2}
-    ax.plot(dx, dy, color=orange, lw=2, label="dev loss (2,000 held-out words)", **dot)
+    ax.plot(dx, dy, color=orange, lw=2, label=f"dev loss ({dev_label})", **dot)
     _label_end(ax, dx, dy, f"dev {dy[-1]:.3f}", orange, t, dy=10)
     ax.set_yscale("log")  # 6.4 at the start would flatten everything after step 200
     ax.set_yticks([0.1, 0.2, 0.3, 0.5, 1, 2, 4, 6])

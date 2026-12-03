@@ -12,6 +12,7 @@ dataEngine/data/
 
 # Private planning notes (chat exports)
 docs/ChatGPT-*.md
+write-ups/
 
 # Python
 __pycache__/
