@@ -92,4 +92,23 @@ If the page doesn't load, the server firewall is blocking the port. Open it for 
 - Plain HTTP sends passwords and data unencrypted. For access from outside, put HTTPS (e.g. nginx) in front.
 - Every logged-in user can download uploaded checkpoints, including Stage 1C+ models trained on golden data.
 
-Code: `__init__.py` (`load_env`, `enabled`, `log_eval`). Tests: `tests/test_tracking.py`.
+## Every checkpoint in one local dashboard
+
+`configs/checkpoints.toml` lists the training runs (checkpoint folder glob, stage, machine, notes). `tracking.catalog` turns it into the MLflow experiment `checkpoints`:
+
+- **One parent run per training run:** the whole training curve (`train/loss`, `train/learning_rate`, `train/grad_norm`, `dev/loss`), plus every eval score as a series over checkpoint steps (step 0 = that eval's start model), and a note with a checkpoint table.
+- **One child run per checkpoint:** a note (what it is, its folder, whether it can resume, its eval table, which data it trained and was scored on), the training numbers at that step, and every score of every `report_<split>.json` that evaluated it.
+- **One logged model per checkpoint** (and one for the untrained base): the experiment's **Models** tab, one row per checkpoint. Columns are `train/loss`, `dev/loss`, and per eval set `<eval>/<split>/cer`, `wer`, `exact_match`, `one_minus_ned`, `n`. Per-language and per-source scores (`<eval>/<split>/lang.bn/cer`, …) are on the child run.
+- **Datasets** (the runs' Dataset column): the training mix, read from the run's `config` at its `commit` (`git show`) plus `data_overrides`, with samples, global batch and every source's share; and every eval set with its split, items and items per source.
+
+Reports are found through each eval config's `[eval].report_dir`. Re-run after every new eval or checkpoint: it replaces the experiment's runs and models. Weights are never uploaded.
+
+```bash
+# repo root; the server keeps running until closed (no login: 127.0.0.1 only)
+mlflow server --host 127.0.0.1 --port 9898 --backend-store-uri sqlite:///mlflow.db --artifacts-destination mlartifacts
+python -m tracking.catalog --config configs/checkpoints.toml
+```
+
+Open http://127.0.0.1:9898 → experiment `checkpoints`. Filter with, for example, `tags.stage = "1M"` or `tags.evaluated = "true"`.
+
+Code: `__init__.py` (`load_env`, `enabled`, `log_eval`), `catalog.py`. Tests: `tests/test_tracking.py`.
