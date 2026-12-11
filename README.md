@@ -8,6 +8,8 @@
 [![Base model](https://img.shields.io/badge/base-DeepSeek--OCR%202%20%283B%20MoE%29-4d6bfe)](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2)
 [![Fine-tuning](https://img.shields.io/badge/fine--tuning-LoRA%20%28PEFT%29-f47230)](training/README.md)
 [![Stage](https://img.shields.io/badge/stage%201M-done-2ea44f)](#results)
+[![Hindi adapter](https://img.shields.io/badge/Hugging_Face-Hindi_adapter-yellow?logo=huggingface)](https://huggingface.co/Ramkan7/DeepSeek-OCR-2-Hindi)
+[![Indic multilingual adapter (gated)](https://img.shields.io/badge/Hugging_Face-Indic_multilingual_gated-yellow?logo=huggingface)](https://huggingface.co/Ramkan7/DeepSeek-OCR-2-Indic)
 
 [Results](#results) · [Recipe](#training-recipe) · [Roadmap](#roadmap) · [Quickstart](#quickstart) · [Evaluation](#evaluation) · [Docs](#documentation) · [Reports](#training-reports)
 

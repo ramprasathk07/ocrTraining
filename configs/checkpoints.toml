@@ -5,13 +5,57 @@
 # Training data: each run's `config` at the `commit` it trained with (git show), plus
 # `data_overrides` changed on the training machine.
 # Notes below hold only what the checkpoint files cannot tell (machine, why, what came next).
+# `--top 5` writes "checkpoints-top5": per run, the 5 checkpoints with the best 1-NED on its
+# `rank_by` eval, then the lowest dev loss (runs without rank_by: dev loss only).
 
 experiment = "checkpoints"
 eval_configs = ["configs/**/*.toml", "outputs/eval/*.toml"]
 
+# --top: the only Models-tab columns (every other score stays on the checkpoint's run).
+# Column names come from [columns] below.
+top_metrics = [
+    "golden_1024/test/cer",
+    "golden_1024/test/wer",
+    "golden_1024/test/one_minus_ned",
+    "golden_1024/test/exact_match",
+    "public/dev/cer",
+    "public/dev/source.iiit_hw_dev/cer",       # handwritten Hindi words
+    "public/dev/source.iam_lines/cer",         # handwritten English lines
+    "public/dev/source.mozhi_hi/cer",          # printed Hindi words
+    "english/dev/cer",                         # printed English, forgetting check
+    "english/dev/source.en_printed_lines/cer",
+    "english/dev/source.en_printed_paras/cer", # multi-line: reads past line 1?
+]
+
 # Eval label -> catalog label, for byte-identical copies of one checkpoint.
 [aliases]
 "stage1a_printed/checkpoint-2500" = "stage1a_printed_colab/checkpoint-2500"
+
+# Eval report -> metric column (Models tab), for reports of one test set with identical settings:
+# otherwise each eval config is its own column, filled only on the checkpoints it scored.
+[columns]
+"base_golden_3060/test" = "golden_1024/test"     # 538 golden regions, 1024 view, 1536 tokens
+"stage1b_golden_3060/test" = "golden_1024/test"
+"stage1m_golden_3060/test" = "golden_1024/test"
+"stage1a_printed/test" = "golden_768/test"       # same regions at a 768 view: not comparable
+# public dev: IIIT-HW Hindi words, IAM English lines, Mozhi printed Hindi (200 each), per start model
+"stage1a_quick_3060/dev" = "public/dev"
+"stage1b_quick_3060/dev" = "public/dev"
+"stage1m_quick_3060/dev" = "public/dev"
+# printed English rendered from IAM test text (dataEngine/sources/render_english.py): forgetting check
+"english_base_3060/dev" = "english/dev"
+"english_1b_3060/dev" = "english/dev"
+"english_1m_3060/dev" = "english/dev"
+# reference models (outputs/eval/ref_*.toml): same items, each model's own prompt and base mode
+"ref_dsocr1_golden/test" = "golden_1024/test"
+"ref_uocr1_golden/test" = "golden_1024/test"
+"ref_uocr2_golden/test" = "golden_1024/test"
+"ref_dsocr1_public/dev" = "public/dev"
+"ref_uocr1_public/dev" = "public/dev"
+"ref_uocr2_public/dev" = "public/dev"
+"ref_dsocr1_english/dev" = "english/dev"
+"ref_uocr1_english/dev" = "english/dev"
+"ref_uocr2_english/dev" = "english/dev"
 
 [[runs]]
 name = "base DeepSeek-OCR-2"
@@ -31,6 +75,7 @@ checkpoints = "outputs/runs/stage1a_printed_colab/checkpoint-*"
 config = "configs/stage1/1a_printed.toml"
 commit = "65ff8e1"   # same data section as 399d1db, the commit at the start of the run
 data_overrides = { epoch_size = 80000 }   # set on the Colab VM (outputs/colab/train_prep_cell.py)
+rank_by = "eval_test_data/dev"   # printed + IIIT-HW + golden regions/pages, all 25 scored (golden-only 1-NED is flat, 17.9-18.2)
 notes = """
 Stage 1A: printed Hindi word crops (Mozhi, public data only), config configs/stage1/1a_printed.toml.
 2 epochs x 80K = 160K samples, 2,500 steps, global batch 64 (micro 32), LoRA on decoder attention
@@ -50,6 +95,7 @@ hardware = "RTX 6000 Ada 48 GB"
 checkpoints = "outputs/runs/stage1b_handwritten/checkpoint-*"
 config = "configs/stage1/1b_handwritten.toml"
 commit = "03bc4e8"   # matched by recipe (6 sources, IAM lines 6.5 %, decision 2026-11-30), not recorded
+rank_by = "stage1b_quick_3060/dev"   # IIIT-HW + IAM + Mozhi, 8 checkpoints scored
 notes = """
 Stage 1B, first attempt: Hindi + English handwriting (ICDAR 2024 words/lines/pages, IIIT-HW, IAM
 lines) with printed Hindi replay, from 1A checkpoint-2500 merged. Planned 4,687 steps (~31 h).
@@ -88,6 +134,7 @@ hardware = "AMD MI300X 192 GB (ROCm)"
 checkpoints = "ckpt_mi300x/stage1m_checkpoint-*"
 config = "configs/stage1/1m_multilingual.toml"
 commit = "a98a498"
+rank_by = "stage1m_3060/dev"   # multilingual dev, 5 checkpoints scored
 notes = """
 Stage 1M, from MI300X 1B checkpoint-2000 merged, config configs/stage1/1m_multilingual.toml at
 commit a98a498: the 1B mix at 40 % + handwritten Bengali, Gujarati, Punjabi, Tamil (IIIT) + printed
@@ -97,6 +144,40 @@ multilingual: dev losses do not compare with 1B's. Checkpoints 300-3900 sha256-c
 server; 4200-6250 restored from tracker artifacts (verified) after the server was gone.
 Golden test at 6250: CER 73.6 %, 1-NED 46.0 (untrained base at the same 1024 view: 124.8 / 41.8);
 most of the gain is fewer runaway outputs, not better reading.
+"""
+
+[[runs]]
+name = "ref DeepSeek-OCR (v1)"
+stage = "reference"
+hardware = "-"
+model = "deepseek-ai/DeepSeek-OCR"
+notes = """
+Reference, not trained here: DeepSeek-OCR v1 (3B, SAM + CLIP DeepEncoder), revision 9f30c71f,
+MIT. Scored through its official `infer` (models/deepseek_ocr/reference.py): base mode (one 1024
+view), prompt "<image>\\nFree OCR.", 1536 new tokens at most, as our OCR-2 evals.
+"""
+
+[[runs]]
+name = "ref Unlimited-OCR"
+stage = "reference"
+hardware = "-"
+model = "baidu/Unlimited-OCR"
+notes = """
+Reference, not trained here: Baidu Unlimited-OCR (June 2026), DeepSeek-OCR v1 with a
+sliding-window decoder, revision 17613a82, MIT. Official `infer`, base mode (one 1024 view),
+its own prompt "<image>document parsing." (document parser: markdown in the output costs CER).
+"""
+
+[[runs]]
+name = "ref Unlimited-OCR-2"
+stage = "reference"
+hardware = "-"
+model = "baidu/Unlimited-OCR-2"
+notes = """
+Reference, not trained here: Baidu Unlimited-OCR 2 (Oct 2026), DeepSeek-OCR v1 encoder + DASH
+block-sparse decoder, revision cb16b920, MIT. Official `infer`, base mode (one 1024 view), its own
+prompt "<PAGE><image>Multi page parsing." (<PAGE> markers stripped). Torch attention path: no
+Triton on this Windows PC; tested by Baidu on transformers 4.52.1, run here on 4.46.3.
 """
 
 [runs.checkpoint_notes]

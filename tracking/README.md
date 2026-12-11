@@ -111,4 +111,10 @@ python -m tracking.catalog --config configs/checkpoints.toml
 
 Open http://127.0.0.1:9898 → experiment `checkpoints`. Filter with, for example, `tags.stage = "1M"` or `tags.evaluated = "true"`.
 
+**Shortlist:** `python -m tracking.catalog --config configs/checkpoints.toml --top 5` writes the experiment `checkpoints-top5`. Parent runs are the same; child runs and models only for each run's 5 best checkpoints: highest 1-NED on the run's `rank_by` eval, then lowest dev loss. Each child carries a `rank` tag. The `checkpoints` experiment is untouched.
+
+- **`[columns]`** in `configs/checkpoints.toml` puts reports of one test set under one column (e.g. the golden evals of every start model → `golden_1024/test`); otherwise each eval config is its own, mostly empty, column.
+- **`top_metrics`** lists the only Models-tab columns of the shortlist (golden CER / WER / 1-NED / exact, public dev CER per source, printed-English CER). All other scores stay on each checkpoint's run.
+- **Reference models** (DeepSeek-OCR v1, Unlimited-OCR 1 and 2) are rows like the base model, scored by `outputs/eval/ref_*.toml` through their own `infer` (`models/deepseek_ocr/reference.py`).
+
 Code: `__init__.py` (`load_env`, `enabled`, `log_eval`), `catalog.py`. Tests: `tests/test_tracking.py`.

@@ -11,7 +11,7 @@ This repo builds three pipelines for an OCR document-intelligence model:
 2. **Training** (`training/`): dataset + config → checkpoint.
 3. **Evaluation** (`evaluation/`): checkpoint + held-out split → metrics report.
 
-Every rule serves three goals: **no redundant code**, **no hidden assumptions**, **nothing more complex than the task needs**. If a request conflicts with these rules, ask the user before proceeding.
+Every rule serves three goals: **no redundant code**, **no hidden assumptions**, **nothing more complex than the task needs**. If a request conflicts with these rules, ask the user before proceeding.json
 
 ## 1. Never assume. Ask.
 

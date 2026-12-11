@@ -26,6 +26,7 @@ import random
 import time
 import tomllib
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -41,6 +42,7 @@ from evaluation.report import biggest_changes, check_gate, markdown_report, scor
 from models.deepseek_ocr.generate import generate_text
 from models.deepseek_ocr.inputs import ImageConfig
 from models.deepseek_ocr.loader import ModelConfig, load_model, load_tokenizer
+from models.deepseek_ocr.reference import generate_reference
 
 log = logging.getLogger("evaluation")
 START = "start"
@@ -136,6 +138,11 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
             model_cfg = replace(model_cfg, name_or_path=checkpoint)
     tokenizer = load_tokenizer(model_cfg)
     model = load_model(model_cfg, adapter).to(state.device).eval()
+    generate = (
+        generate_text
+        if model_cfg.infer is None
+        else partial(generate_reference, infer=model_cfg.infer)
+    )
     no_repeat = raw["eval"]["no_repeat_ngram_size"]
     predictions = []
     totals: dict[str, list[float]] = {}  # source -> [edits, reference characters]: live CER only
@@ -148,7 +155,7 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
         )
         for item in bar:
             item_start = time.perf_counter()
-            text, finished = generate_text(
+            text, finished = generate(
                 model,
                 tokenizer,
                 item["prompt"],

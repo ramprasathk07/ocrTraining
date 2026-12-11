@@ -13,6 +13,7 @@ dataEngine/data/
 # Private planning notes (chat exports)
 docs/ChatGPT-*.md
 write-ups/
+notes.txt
 
 # Python
 __pycache__/
@@ -27,6 +28,7 @@ __pycache__/
 # Downloads (partial browser downloads, dataset archives)
 *.crdownload
 downloads/
+.claude/*
 
 # Tracker keys (W&B, MLflow): copy .env.example to .env
 .env
@@ -40,3 +42,5 @@ wandb/
 
 # design docs and plans: local only (2026-11-29)
 docs/
+hf-release-hindi/
+hf-release-multilingual/

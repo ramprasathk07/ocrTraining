@@ -13,8 +13,11 @@ Datasets (the runs' Dataset column): the training mix, read from the config at t
 trained with, and every eval set with its sources and item counts. Reports are found through the
 eval configs' [eval].report_dir and matched by checkpoint label. Re-running replaces every run and
 model of the experiment. Weights are never uploaded: runs and models hold folder paths.
+`--top N` writes a second experiment, `<experiment>-topN`, with child runs and models only for each
+run's N best checkpoints (1-NED on the run's `rank_by` eval, then dev loss).
 
     python -m tracking.catalog --config configs/checkpoints.toml
+    python -m tracking.catalog --config configs/checkpoints.toml --top 5
 """
 
 import argparse
@@ -109,6 +112,23 @@ def read_reports(patterns: list[str], aliases: dict[str, str]) -> dict[str, dict
                 },
             }
     return reports
+
+
+def set_columns(reports: dict[str, dict], columns: dict[str, str]) -> None:
+    """Each report's metric prefix: its own name, or a shared column for reports of one test set
+    with one setting (so the Models tab shows them in one column, not one per eval config)."""
+    if unknown := set(columns) - set(reports):  # a warning: evals may not have run yet
+        log.warning("[columns] names reports that do not exist (yet): %s", sorted(unknown))
+    seen = {}
+    for name, report in reports.items():
+        report["column"] = columns.get(name, name)
+        for checkpoint in report["rows"]:
+            if (key := (report["column"], checkpoint)) in seen:
+                raise ValueError(
+                    f"{checkpoint} is scored by both {seen[key]} and {name}, "
+                    f"which share the column {report['column']}"
+                )
+            seen[key] = name
 
 
 def training_data(run: dict) -> dict | None:
@@ -252,8 +272,33 @@ def log_metrics(client, run_id: str, metrics: list[tuple]) -> None:
     client.set_terminated(run_id)
 
 
-def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> set[str]:
-    """Parent run plus a child run and a logged model per checkpoint; returns the labels covered."""
+def pick_top(folders: list[Path], states: dict, rows: dict, n: int) -> list[Path]:
+    """The n best checkpoints, best first: highest 1-NED in `rows` (the run's rank_by eval), then
+    lowest dev loss; checkpoints with neither come last, newest first."""
+
+    def key(folder: Path) -> tuple:
+        ned = rows.get(label(folder), {}).get("all", {}).get("one_minus_ned")
+        dev = at_step(states[folder].get("log_history", []), step_of(folder)).get("dev/loss")
+        return (ned is None, -(ned or 0), dev is None, dev or 0, -step_of(folder))
+
+    return sorted(folders, key=key)[:n]
+
+
+def log_training_run(
+    client,
+    experiment_id: str,
+    run: dict,
+    reports: dict,
+    top: int | None = None,
+    keep: set[str] | None = None,
+) -> set[str]:
+    """Parent run plus a child run and a logged model per checkpoint (only the `top` best if set);
+    returns the labels covered. Models-tab columns: training numbers and each eval's headline, or
+    only the metric keys in `keep`; every other metric stays on the run."""
+
+    def on_model(key: str, headline: bool) -> bool:
+        return key in keep if keep is not None else headline
+
     folders = sorted(
         (
             Path(p)
@@ -300,7 +345,7 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
         if steps and report["start"] not in own and report["start"] in report["rows"]:
             steps[0] = report["rows"][report["start"]]
         for step, scores in steps.items():
-            headline, groups = score_metrics(name, scores)
+            headline, groups = score_metrics(report["column"], scores)
             series += [(k, v, step) for k, v in (headline | groups).items()]
         used += [name] if steps else []
     curves = [
@@ -363,9 +408,14 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
             client, experiment_id, run["name"], parent, tags, {"model": run["model"]}
         )
         for name, scores in evals_of[run["model"]].items():
-            headline, _ = score_metrics(name, scores)
-            scope = (model_id, name, reports[name]["digest"])
-            metrics += [(k, v, 0, *scope) for k, v in headline.items()]
+            column = reports[name]["column"]
+            headline, groups = score_metrics(column, scores)
+            scope = (model_id, column, reports[name]["digest"])
+            metrics += [
+                (k, v, 0, *scope)
+                for k, v in (headline | groups).items()
+                if on_model(k, k in headline)
+            ]
     log_metrics(client, parent, metrics)
     log.info(
         "%s: %d checkpoints, %d curve points, %d eval points",
@@ -375,7 +425,15 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
         len(series),
     )
 
-    for folder in folders:
+    ranked_by = run.get("rank_by")
+    if ranked_by and ranked_by not in reports:
+        raise ValueError(f"{run['name']}: rank_by {ranked_by!r} is not an eval report name")
+    chosen = (
+        pick_top(folders, states, reports[ranked_by]["rows"] if ranked_by else {}, top)
+        if top
+        else folders
+    )
+    for rank, folder in enumerate(chosen, 1):
         step, state, adapter = step_of(folder), states[folder], adapters[folder]
         evals = evals_of[label(folder)]
         values = at_step(state.get("log_history", []), step)
@@ -395,6 +453,9 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
             f"Train loss {values.get('train/loss', '-')}, dev loss "
             f"{values.get('dev/loss', 'not evaluated at this step')}.",
         ]
+        if top:
+            by = f"{ranked_by} 1-NED, then dev loss" if ranked_by else "dev loss"
+            lines.append(f"**Top {top}:** #{rank} of {len(folders)} checkpoints, ranked by {by}.")
         if step_note := notes.get(str(step)):
             lines.append(f"**Note:** {step_note}")
         lines += ["**Evaluations**", eval_table(evals, reports)]
@@ -417,6 +478,7 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
             "kind": "checkpoint",
             "training_run": run["name"],
             "evaluated": str(bool(evals)).lower(),
+            **({"rank": str(rank)} if top else {}),
             "mlflow.parentRunId": parent,
             "mlflow.note.content": "\n\n".join(lines),
         }
@@ -428,12 +490,17 @@ def log_training_run(client, experiment_id: str, run: dict, reports: dict) -> se
         model_id = new_model(client, experiment_id, name, child, model_tags, params)
         adapter_mb = sum(p.stat().st_size for p in folder.glob("*.safetensors")) / 1e6
         metrics = [("step", step, step), ("adapter_mb", adapter_mb, step)]
-        metrics += [(k, v, step, model_id) for k, v in values.items()]
+        metrics += [
+            (k, v, step, model_id) if on_model(k, True) else (k, v, step) for k, v in values.items()
+        ]
         for eval_name, scores in evals.items():
-            headline, groups = score_metrics(eval_name, scores)
-            scope = (model_id, eval_name, reports[eval_name]["digest"])
-            metrics += [(k, v, step, *scope) for k, v in headline.items()]
-            metrics += [(k, v, step) for k, v in groups.items()]
+            column = reports[eval_name]["column"]
+            headline, groups = score_metrics(column, scores)
+            scope = (model_id, column, reports[eval_name]["digest"])
+            metrics += [
+                (k, v, step, *scope) if on_model(k, k in headline) else (k, v, step)
+                for k, v in (headline | groups).items()
+            ]
         log_metrics(client, child, metrics)
     return set(own)
 
@@ -457,6 +524,12 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument(
+        "--top",
+        type=int,
+        help="only each run's N best checkpoints (by its rank_by eval), "
+        "into the experiment '<experiment>-top<N>'",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
     load_env()
@@ -464,23 +537,23 @@ def main() -> None:
 
     catalog = tomllib.loads(args.config.read_text(encoding="utf-8"))
     reports = read_reports(catalog["eval_configs"], catalog.get("aliases", {}))
+    set_columns(reports, catalog.get("columns", {}))
     client = MlflowClient()
-    experiment = client.get_experiment_by_name(catalog["experiment"])
+    experiment_name = catalog["experiment"] + (f"-top{args.top}" if args.top else "")
+    experiment = client.get_experiment_by_name(experiment_name)
     experiment_id = (
-        experiment.experiment_id if experiment else client.create_experiment(catalog["experiment"])
+        experiment.experiment_id if experiment else client.create_experiment(experiment_name)
     )
     clear(client, experiment_id)
     covered = set()
+    keep = set(catalog["top_metrics"]) if args.top and "top_metrics" in catalog else None
     for run in catalog["runs"]:
-        covered |= log_training_run(client, experiment_id, run, reports)
+        covered |= log_training_run(client, experiment_id, run, reports, args.top, keep)
     for name, report in reports.items():
         if missing := sorted(set(report["rows"]) - covered):
             log.warning("%s scored checkpoints the catalog does not list: %s", name, missing)
     log.info(
-        "%d runs -> %s, experiment %s",
-        len(catalog["runs"]),
-        client.tracking_uri,
-        catalog["experiment"],
+        "%d runs -> %s, experiment %s", len(catalog["runs"]), client.tracking_uri, experiment_name
     )
 
 

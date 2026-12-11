@@ -132,6 +132,44 @@ def test_catalog_score_metrics_split_headline_from_groups():
     assert groups == {"e/dev/lang.hi/cer": 0.2}
 
 
+def test_catalog_columns_merge_reports_of_one_test_set():
+    from tracking.catalog import set_columns
+
+    reports = {
+        "a/test": {"rows": {"base": {}}},
+        "b/test": {"rows": {"r/ckpt-1": {}}},
+        "c/dev": {"rows": {}},
+    }
+    set_columns(reports, {"a/test": "golden/test", "b/test": "golden/test"})
+    assert [r["column"] for r in reports.values()] == ["golden/test", "golden/test", "c/dev"]
+
+    reports["b/test"]["rows"]["base"] = {}  # one checkpoint in one column twice: ambiguous
+    with pytest.raises(ValueError, match="share the column"):
+        set_columns(reports, {"a/test": "golden/test", "b/test": "golden/test"})
+    set_columns(reports, {"later/test": "golden/test"})  # not evaluated yet: a warning only
+    assert reports["a/test"]["column"] == "a/test"
+
+
+def test_catalog_top_checkpoints_by_score_then_dev_loss():
+    from pathlib import Path
+
+    from tracking.catalog import pick_top
+
+    folders = [Path(f"runs/r/checkpoint-{s}") for s in (100, 200, 300, 400)]
+    states = {
+        folders[0]: {"log_history": [{"step": 100, "eval_loss": 0.9}]},
+        folders[1]: {"log_history": [{"step": 200, "eval_loss": 0.5}]},
+        folders[2]: {"log_history": []},
+        folders[3]: {"log_history": [{"step": 400, "eval_loss": 0.1}]},
+    }
+    rows = {"r/checkpoint-300": {"all": {"one_minus_ned": 0.7}}}
+    assert [f.name for f in pick_top(folders, states, rows, 3)] == [
+        "checkpoint-300",  # scored beats dev loss
+        "checkpoint-400",
+        "checkpoint-200",
+    ]
+
+
 def test_catalog_training_numbers_at_a_step():
     from tracking.catalog import at_step
 

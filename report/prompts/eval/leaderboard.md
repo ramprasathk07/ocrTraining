@@ -13,6 +13,8 @@ Newest first.
 
 | date | run | stage | split | checkpoint | source | prompt | n | metrics |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-03T08:50 | base_golden_3060 | base | test | start | golden_regions | `p-8261c4fec7` | 538 | cer=124.79%, wer=138.13%, exact_match=5.20% |
+| 2026-12-03T08:00 | stage1m_golden_3060 | 1M | test | ckpt_mi300x/stage1m_checkpoint-6250 | golden_regions | `p-8261c4fec7` | 538 | cer=73.63%, wer=99.51%, exact_match=6.88% |
 | 2026-12-03T07:24 | stage1m_3060 | 1M | dev | start | iiit_hw_dev | `p-8261c4fec7` | 200 | cer=16.05%, wer=41.00%, exact_match=59.00% |
 | 2026-12-03T07:24 | stage1m_3060 | 1M | dev | start | mozhi_hi | `p-8261c4fec7` | 200 | cer=3.03%, wer=6.00%, exact_match=94.00% |
 | 2026-12-03T07:24 | stage1m_3060 | 1M | dev | start | mozhi_mr | `p-8261c4fec7` | 200 | cer=2.66%, wer=8.00%, exact_match=92.50% |

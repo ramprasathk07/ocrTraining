@@ -1,6 +1,8 @@
 """Load DeepSeek-OCR 2 (official code, pinned revision) and, optionally, a LoRA adapter."""
 
 import contextlib
+import importlib.util
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,32 +65,65 @@ class ModelConfig:
     name_or_path: str
     revision: str
     attn_implementation: str
+    # set for reference models (DeepSeek-OCR v1, Unlimited-OCR): eval through their own `infer`
+    # with these extra arguments (models.deepseek_ocr.reference); never trained here
+    infer: dict | None = None
 
     def __post_init__(self) -> None:
         if self.attn_implementation not in ATTENTION_IMPLEMENTATIONS:
             raise ValueError(f"attn_implementation must be one of {ATTENTION_IMPLEMENTATIONS}")
 
 
+@contextlib.contextmanager
+def _optional_triton(cfg: ModelConfig):
+    """Unlimited-OCR 2 imports its Triton kernels only lazily, each with a torch fallback, but
+    transformers checks every import of its code up front. Without Triton (Windows), hide it
+    from that check for reference models and pick the torch paths."""
+    from transformers import dynamic_module_utils
+
+    if cfg.infer is None or importlib.util.find_spec("triton") is not None:
+        yield
+        return
+    os.environ.setdefault("INDEXER_SCORE_TRITON", "0")
+    get_imports = dynamic_module_utils.get_imports
+    dynamic_module_utils.get_imports = lambda file: [i for i in get_imports(file) if i != "triton"]
+    try:
+        yield
+    finally:
+        dynamic_module_utils.get_imports = get_imports
+
+
 def load_tokenizer(cfg: ModelConfig):
     from transformers import AutoTokenizer
 
-    return AutoTokenizer.from_pretrained(
-        cfg.name_or_path, revision=cfg.revision, trust_remote_code=True
-    )
+    with _optional_triton(cfg):
+        return AutoTokenizer.from_pretrained(
+            cfg.name_or_path, revision=cfg.revision, trust_remote_code=True
+        )
 
 
 def load_model(cfg: ModelConfig, adapter: Path | None = None):
     """bf16 model on CPU (the caller moves it to its device), plus a LoRA adapter if given."""
     from transformers import AutoModel
 
-    model = AutoModel.from_pretrained(
-        cfg.name_or_path,
-        revision=cfg.revision,
-        trust_remote_code=True,
-        use_safetensors=True,
-        torch_dtype=torch.bfloat16,
-        _attn_implementation=cfg.attn_implementation,
-    )
+    with _optional_triton(cfg):
+        model = AutoModel.from_pretrained(
+            cfg.name_or_path,
+            revision=cfg.revision,
+            trust_remote_code=True,
+            use_safetensors=True,
+            torch_dtype=torch.bfloat16,
+            _attn_implementation=cfg.attn_implementation,
+        )
+    if cfg.infer is not None:  # reference model: official code as is, no adapter
+        if adapter is not None:
+            raise ValueError(f"{cfg.name_or_path}: reference models take no adapter")
+        silence_model_prints(model)
+        if importlib.util.find_spec("triton") is None:  # Unlimited-OCR 2: torch attention path
+            for module in model.modules():
+                if hasattr(module, "use_triton"):
+                    module.use_triton = False
+        return model
     vision = model.config.vision_config
     vision_name = (
         vision.get("model_name")
