@@ -113,6 +113,19 @@ Open http://127.0.0.1:9898 → experiment `checkpoints`. Filter with, for exampl
 
 **Shortlist:** `python -m tracking.catalog --config configs/checkpoints.toml --top 5` writes the experiment `checkpoints-top5`. Parent runs are the same; child runs and models only for each run's 5 best checkpoints: highest 1-NED on the run's `rank_by` eval, then lowest dev loss. Each child carries a `rank` tag. The `checkpoints` experiment is untouched.
 
+## Export a W&B run's five newest checkpoints for MLflow import
+
+On the GPU server, with the training run's W&B artifacts available and evaluation data converted:
+
+```bash
+python scripts/evaluate_wandb_latest.py \
+    --eval-config configs/stage1/1m_multilingual.toml \
+    --split test --latest 5 --nproc 1 \
+    --output outputs/eval/mlflow_import_bundle.json
+```
+
+Without `--run`, it finds the newest W&B `train` run in `WANDB_PROJECT` (defaults to `hindi-doc-ocr`) and `WANDB_ENTITY`, then uses the newest five model artifacts from that run. It skips newer training runs if they have no model artifacts. Pass `--run entity/project/run-id` to select a run explicitly. The script downloads and converts public evaluation datasets referenced by the chosen eval config, evaluates the checkpoints, then evaluates DeepSeek-OCR, DeepSeek-OCR-2, Unlimited-OCR and Unlimited-OCR-2 with the existing golden test configs. The 49 golden pages are private/manual data: place them under `dataEngine/data/test_data/src_golden` before running; the script validates and converts them. It writes score reports into `outputs/eval/mlflow_import_bundle.json`; prediction files remain on the server. It does not log to W&B or MLflow. Per-checkpoint W&B artifacts require `WANDB_LOG_MODEL=checkpoint` on the training run. Copy the JSON bundle back to the repo when complete. Use `--skip-baselines` to omit the four reference models, or repeat `--baseline-config NAME=PATH` to override a baseline config.
+
 - **`[columns]`** in `configs/checkpoints.toml` puts reports of one test set under one column (e.g. the golden evals of every start model → `golden_1024/test`); otherwise each eval config is its own, mostly empty, column.
 - **`top_metrics`** lists the only Models-tab columns of the shortlist (golden CER / WER / 1-NED / exact, public dev CER per source, printed-English CER). All other scores stay on each checkpoint's run.
 - **Reference models** (DeepSeek-OCR v1, Unlimited-OCR 1 and 2) are rows like the base model, scored by `outputs/eval/ref_*.toml` through their own `infer` (`models/deepseek_ocr/reference.py`).
