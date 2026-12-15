@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import random
 import subprocess
 import sys
 import tomllib
@@ -9,9 +10,10 @@ from collections import Counter, defaultdict
 from itertools import zip_longest
 from pathlib import Path
 
-PUBLIC = Path("configs/stage1/1m_multilingual.toml")
+PUBLIC = Path("configs/eval/hi_en_categories.toml")
 GOLDEN = Path("configs/data/test_data.toml")
 TRAIN = Path("configs/data/training_data.toml")
+CATEGORIES = ("hi_handwritten", "hi_printed", "en_handwritten", "en_printed")
 
 
 def config(path):
@@ -36,7 +38,9 @@ def prepare(suite, workers):
 
     if suite == "golden":
         cli(GOLDEN, "golden")
-        cli(GOLDEN, "split")
+        splits = Path(config(GOLDEN)["split"]["out_dir"])
+        if not (splits / "test.txt").exists():
+            cli(GOLDEN, "split")
         cli(GOLDEN, "crops", "--source", "golden_regions")
         return
     for source in config(PUBLIC)["eval"]["sources"]:
@@ -63,6 +67,73 @@ def balanced(items, size):
     raise ValueError(f"Only {len(sample)} distinct test files available, expected {size}")
 
 
+def printed_english(lines, size, seed):
+    """Use distinct IAM test transcripts outside the handwriting sample."""
+    from PIL import ImageFont
+
+    from dataEngine.sources.render_english import render
+
+    fonts = []
+    for filename in (
+        "DejaVuSans.ttf",
+        "DejaVuSerif.ttf",
+        "DejaVuSansMono.ttf",
+        "LiberationSans-Regular.ttf",
+        "LiberationSerif-Regular.ttf",
+        "arial.ttf",
+        "times.ttf",
+        "cour.ttf",
+    ):
+        try:
+            fonts.append(ImageFont.truetype(filename, 32))
+        except OSError:
+            continue
+    if not fonts:
+        fonts = [ImageFont.load_default(size=32)]
+    rng = random.Random(seed)
+    folder = Path("outputs/eval/hi_en_printed_test")
+    folder.mkdir(parents=True, exist_ok=True)
+    generated = []
+    seen = set()
+    for line in lines:
+        text = line["target"]
+        if not text.strip() or text in seen:
+            continue
+        seen.add(text)
+        font = rng.choice(fonts).font_variant(size=rng.randint(24, 40))
+        image = render([text], font, rng.randint(12, 40))
+        path = folder / f"{hashlib.sha256(image.tobytes()).hexdigest()}.png"
+        image.save(path)
+        generated.append(
+            line
+            | dict(
+                id="en_printed_lines/" + line["id"],
+                script="printed",
+                source="en_printed_lines",
+                image=str(path),
+            )
+        )
+        if len(generated) == size:
+            return generated
+    raise ValueError(f"Insufficient separate IAM test text for {size} printed English lines")
+
+
+def sample_categories(items, size, seed):
+    groups = defaultdict(list)
+    for item in items:
+        (lang,) = item["langs"]
+        groups[f"{lang}_{item['script']}"].append(item)
+    selected = []
+    for category in CATEGORIES[:-1]:
+        selected.extend(balanced(groups[category], size))
+    used = {item["target"] for item in selected if item["source"] == "iam_lines"}
+    remaining = (i for i in items if i["source"] == "iam_lines" and i["target"] not in used)
+    selected.extend(printed_english(remaining, size, seed))
+    if len({i["image"] for i in selected}) != size * len(CATEGORIES):
+        raise ValueError("Duplicate image paths across categories")
+    return selected
+
+
 def cohort(suite, size):
     from evaluation.__main__ import select_items
 
@@ -81,13 +152,18 @@ def cohort(suite, size):
         ]
     else:
         for source in raw["eval"]["sources"]:
-            source["limit"] = size
+            source["limit"] = sys.maxsize if source["name"] == "iam_lines" else size
     items, skipped = select_items(raw, "test")
     missing = {s["name"] for s in raw["eval"]["sources"]} - {i["source"] for i in items}
     if skipped or missing:
         raise ValueError(f"Missing or empty test sources: {sorted(missing)}")
+    extra = {}
     if suite != "golden":
-        items = balanced(items, size)
+        items = sample_categories(items, size, raw["eval"]["seed"])
+        counts = Counter(f"{i['langs'][0]}_{i['script']}" for i in items)
+        if counts != dict.fromkeys(CATEGORIES, size):
+            raise ValueError(f"Unexpected category counts: {counts}")
+        extra = dict(categories=dict(counts), synthetic_sources=["en_printed_lines"])
     digest = hashlib.sha256()
     for item in items:
         digest.update(json.dumps(item, sort_keys=True).encode())
@@ -98,6 +174,7 @@ def cohort(suite, size):
         split="test",
         sources=dict(Counter(i["source"] for i in items)),
         digest=digest.hexdigest(),
+        **extra,
     )
 
 

@@ -1,0 +1,47 @@
+# The shortlist runner renders printed English from separate IAM test lines.
+name = "hi_en_categories"
+
+[model]
+name_or_path = "deepseek-ai/DeepSeek-OCR-2"
+revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
+attn_implementation = "eager"
+
+[image]
+base_size = 1024
+image_size = 768
+crop_mode = false
+
+[eval]
+seed = 1234
+
+[[eval.sources]]
+name = "iiit_hw_dev"
+path = "outputs/data/crops/iiit_hw_dev"
+task = "crop_ocr"
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_hw_lines"
+path = "outputs/data/crops/icdar24_hw_lines"
+task = "crop_ocr"
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "mozhi_hi"
+path = "outputs/data/crops/mozhi_hi"
+task = "crop_ocr"
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_en_words"
+path = "outputs/data/crops/icdar24_en_words"
+task = "crop_ocr"
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "iam_lines"
+path = "outputs/data/crops/iam_lines"
+task = "crop_ocr"
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }

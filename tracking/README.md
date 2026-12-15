@@ -134,7 +134,7 @@ python -m scripts.evaluate_wandb_latest --entity New_103 --plan
 On AMD use matching ROCm torch 2.6.0 and torchvision 0.21.0 builds before installing
 `pip install -e '.[train]' pyarrow`. Eager attention needs no flash-attn build.
 
-Check `outputs/eval/mlflow_import_bundle.plan.json`. The plan reads W&B manifests and
+Check `outputs/eval/hi_en_4x500.plan.json`. The plan reads W&B manifests and
 trainer states across all accessible projects in the entity, regardless of WANDB_PROJECT.
 Use repeated `--project NAME` or `--run entity/project/id` to restrict the scan.
 The script skips eval jobs and lists runs with no compatible root-level PEFT adapters.
@@ -162,12 +162,27 @@ digests in the scan. Otherwise copy the required merged folders from this PC.
 | `outputs/runs/stage1a_printed/checkpoint-2500/merged` | `outputs/runs/stage1a_printed/checkpoint-2500/merged` |
 | `ckpt_mi300x/stage1b_checkpoint-2000_merged` | `outputs/runs/stage1b_handwritten/checkpoint-2000/merged` |
 
-Every adapter gets the same **500 test files total** sampled round-robin from the 16
-Stage 1M public sources with seed 1234. Then every adapter gets all golden test regions
-(538 from 49 pages in the current set, 1024 view). Missing public sources stop the run.
-The default prepares both datasets. Use `--skip-data-prep` only with converted records and
-images already in place. Add `--baselines` to include DeepSeek-OCR 1 and 2 and
-Unlimited-OCR 1 and 2. Increase `--nproc` for multiple GPUs.
+Every adapter and all four baselines (DeepSeek-OCR and Unlimited-OCR, versions 1 and 2)
+use the same seeded sample. `--test-size 500` selects **500 per category**, 2,000 public
+files in total. The golden test follows separately with 538 regions on the current 49 pages.
+
+| Category | Sample |
+|---|---|
+| Hindi handwritten | 250 IIIT words and 250 ICDAR synthetic lines |
+| Hindi printed | 500 Mozhi words |
+| English handwritten | 250 ICDAR words and 250 IAM lines |
+| English printed | 500 synthetic lines rendered from distinct IAM test transcripts outside the selected IAM handwriting sample |
+
+The public score groups include `script=printed|lang=en` and the corresponding groups
+for each writing type and language. The JSON records source counts and image digests.
+Rendering uses installed fonts or Pillow's built-in font. Keep the font environment
+unchanged across retries. Golden regions have language labels and unknown writing type.
+
+On a server with the five public sources and golden regions already converted, run
+`python -m scripts.evaluate_wandb_latest --check-data` to verify counts without W&B
+or model inference. Then add `--skip-data-prep` to the evaluation command above.
+Printed English is generated even with that flag. Use `--no-baselines` to omit all four
+references. Increase `--nproc` for multiple GPUs.
 
 Rerun the same command to resume after a failure. Use another `--output` for a new
 selection or dataset. Scores are saved atomically after each model and suite.
@@ -176,11 +191,11 @@ Check `complete`, `errors` and `skipped` in the bundle. Raw samples and predicti
 
 ### Import on this PC
 
-Copy only `outputs/eval/mlflow_import_bundle.json` back. With the local MLflow server
+Copy only `outputs/eval/hi_en_4x500.json` back. With the local MLflow server
 running on port 9898, use the project environment and run
 
 ```powershell
-.\.venv\Scripts\python.exe -m tracking.import_bundle outputs/eval/mlflow_import_bundle.json --tracking-uri http://127.0.0.1:9898
+.\.venv\Scripts\python.exe -m tracking.import_bundle outputs/eval/hi_en_4x500.json --tracking-uri http://127.0.0.1:9898
 ```
 
 The importer creates one run and Models entry per result in `wandb-top5-eval`.

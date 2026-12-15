@@ -69,6 +69,63 @@ def test_balanced_and_downloads(monkeypatch):
     downloads = {c[-1] for c in calls if "download" in c}
     assert {"icdar24_hw", "icdar24_hw_words"} <= downloads
     assert downloads <= {d["name"] for d in suite.config(suite.TRAIN)["downloads"]}
+    assert len(downloads) == 6
+
+
+def test_four_categories_and_baselines(tmp_path, monkeypatch):
+    from collections import Counter
+
+    from evaluation.report import score
+
+    monkeypatch.chdir(tmp_path)
+    items = []
+    for source, lang, script in [
+        ("mozhi_hi", "hi", "printed"),
+        ("iiit_hw_dev", "hi", "handwritten"),
+        ("icdar24_hw_lines", "hi", "handwritten"),
+        ("icdar24_en_words", "en", "handwritten"),
+        ("iam_lines", "en", "handwritten"),
+    ]:
+        for i in range(12):
+            key = f"{source}/{i}"
+            items.append(
+                dict(
+                    id=key,
+                    source=source,
+                    langs=[lang],
+                    script=script,
+                    image=key,
+                    task="crop_ocr",
+                    target=f"English test line {i}",
+                )
+            )
+    sample = suite.sample_categories(items, 6, 1234)
+    assert Counter(i["source"] for i in sample) == {
+        "mozhi_hi": 6,
+        "iiit_hw_dev": 3,
+        "icdar24_hw_lines": 3,
+        "icdar24_en_words": 3,
+        "iam_lines": 3,
+        "en_printed_lines": 6,
+    }
+    assert sample == suite.sample_categories(items, 6, 1234)
+    written = {i["target"] for i in sample if i["source"] == "iam_lines"}
+    for i in sample:
+        if i["source"] == "en_printed_lines":
+            assert i["target"] not in written
+            assert Path(i["image"]).is_file()
+    metrics = score([i | dict(prediction=i["target"]) for i in sample])
+    for lang in ("hi", "en"):
+        for script in ("printed", "handwritten"):
+            assert metrics[f"script={script}|lang={lang}"]["n"] == 6
+    with pytest.raises(ValueError, match="Insufficient separate"):
+        suite.sample_categories(items, 10, 1234)
+    assert {r["artifact"] for r in runner.references()} == {
+        "deepseek-ai/DeepSeek-OCR",
+        "deepseek-ai/DeepSeek-OCR-2",
+        "baidu/Unlimited-OCR",
+        "baidu/Unlimited-OCR-2",
+    }
 
 
 def test_two_projects_resume_and_import(tmp_path, monkeypatch):
@@ -115,7 +172,11 @@ def test_two_projects_resume_and_import(tmp_path, monkeypatch):
         "cohort",
         lambda name, size: (
             [{"target": "SECRET"}],
-            {"n": 500 if name == "public" else 538, "digest": "a" * 64},
+            {
+                "n": 2000 if name == "public" else 538,
+                "digest": "a" * 64,
+                "categories": dict.fromkeys(suite.CATEGORIES, 500) if name == "public" else {},
+            },
         ),
     )
     calls = []
@@ -131,6 +192,9 @@ def test_two_projects_resume_and_import(tmp_path, monkeypatch):
         runner.execute(api, args)
     runner.execute(api, args)
     assert calls == ["public", "public", "golden", "golden", "golden"]
+    args.test_size = 125
+    with pytest.raises(SystemExit, match="categories"):
+        runner.execute(api, args)
     assert "SECRET" not in args.output.read_text()
     bundle = json.loads(args.output.read_text())
     assert bundle["complete"]

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import tracking
-from evaluation.shortlist import PUBLIC, cohort, config, prepare
+from evaluation.shortlist import CATEGORIES, PUBLIC, cohort, config, prepare
 from tracking.shortlist import INDEX, WEIGHTS, candidates, file_digest, select
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +129,10 @@ def evaluate(row, folder, suite, profile, items_path, nproc):
     scores = json.loads((out / "scores.json").read_text("utf8"))
     if scores["all"]["n"] != profile["n"]:
         raise ValueError(f"Wrong item count in {out}")
+    for category, count in profile.get("categories", {}).items():
+        lang, script = category.split("_")
+        if scores[f"script={script}|lang={lang}"]["n"] != count:
+            raise ValueError(f"Wrong {category} count in {out}")
     return scores
 
 
@@ -185,6 +189,9 @@ def execute(api, args):
             raise SystemExit("Discovery incomplete. Inspect the plan before starting evaluation.")
         return
     previous = json.loads(args.output.read_text("utf8")) if args.output.exists() else {}
+    public = previous.get("datasets", {}).get("public")
+    if public and public.get("categories") != dict.fromkeys(CATEGORIES, args.test_size):
+        raise SystemExit("Public categories or sample size changed. Use a fresh --output.")
     old = {(r["run"], r["artifact"]): r for r in previous.get("results", [])}
     if previous and (
         previous.get("schema_version") != 2
@@ -229,8 +236,6 @@ def execute(api, args):
     bundle["datasets"] = previous.get("datasets", {})
     for suite in ("public", "golden"):
         if suite in bundle["datasets"] and all(suite in row["scores"] for row, _ in pending):
-            if suite == "public" and args.test_size != bundle["datasets"][suite]["n"]:
-                raise SystemExit("Test size changed. Choose a fresh --output.")
             continue
         if not args.skip_data_prep:
             prepare(suite, args.workers)
@@ -275,14 +280,27 @@ def main():
         "--run", action="append", help="Repeat entity/project/run-id to restrict runs"
     )
     parser.add_argument("--top", type=int, default=5)
-    parser.add_argument("--test-size", type=int, default=500)
+    parser.add_argument(
+        "--test-size",
+        type=int,
+        default=500,
+        help="Files per language and writing type (default 500, total 2000)",
+    )
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--nproc", type=int, default=1)
-    parser.add_argument(
-        "--output", type=Path, default=Path("outputs/eval/mlflow_import_bundle.json")
-    )
+    parser.add_argument("--output", type=Path, default=Path("outputs/eval/hi_en_4x500.json"))
     parser.add_argument("--skip-data-prep", action="store_true")
-    parser.add_argument("--baselines", action="store_true", help="Also score four reference models")
+    parser.add_argument(
+        "--baselines",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include both versions of DeepSeek-OCR and Unlimited-OCR (default on)",
+    )
+    parser.add_argument(
+        "--check-data",
+        action="store_true",
+        help="Build and verify both samples from converted data without W&B or inference",
+    )
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -291,6 +309,11 @@ def main():
     args = parser.parse_args()
     if min(args.top, args.test_size, args.workers, args.nproc) < 1:
         parser.error("Counts must be positive")
+    if args.check_data:
+        for suite in ("public", "golden"):
+            _, profile = cohort(suite, args.test_size)
+            print(suite, json.dumps(profile, indent=2))
+        return
     import wandb
 
     execute(wandb.Api(), args)
