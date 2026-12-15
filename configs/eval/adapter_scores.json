@@ -1,0 +1,154 @@
+{
+  "+Num90FiVwJfs5NExzOblg==": {
+    "one_minus_ned": 0.20088128538128538,
+    "rank_by": "eval_test_data/dev"
+  },
+  "/RI3Zg4WboWAwGEkZd3OPg==": {
+    "one_minus_ned": 0.9391725334284218,
+    "rank_by": "stage1m_3060/dev"
+  },
+  "16N0t2/slYYKWnT4WdtFWA==": {
+    "one_minus_ned": 0.5688405067155067,
+    "rank_by": "eval_test_data/dev"
+  },
+  "3JmTw3xl2jNVZ1UKvH0IOQ==": {
+    "one_minus_ned": 0.6756152597402597,
+    "rank_by": "eval_test_data/dev"
+  },
+  "5Y5KGd57rhSBqapM0WIJHg==": {
+    "one_minus_ned": 0.41286508861508864,
+    "rank_by": "eval_test_data/dev"
+  },
+  "70WQ/DtrtfKk/xXsh7Ye+w==": {
+    "one_minus_ned": 0.6867410829910829,
+    "rank_by": "eval_test_data/dev"
+  },
+  "7aGU1/EKq/fu6gTCkos22g==": {
+    "one_minus_ned": 0.6797260101010101,
+    "rank_by": "eval_test_data/dev"
+  },
+  "7rXHXaZQCdJO3yn+APro5A==": {
+    "one_minus_ned": 0.680379514004514,
+    "rank_by": "eval_test_data/dev"
+  },
+  "83cZN6BHLL043zjhsq5fhg==": {
+    "one_minus_ned": 0.8725677951959862,
+    "rank_by": "stage1m_3060/dev"
+  },
+  "9CLO3PuE8+xke6dwSU1pjQ==": {
+    "one_minus_ned": 0.6824227069227069,
+    "rank_by": "eval_test_data/dev"
+  },
+  "I7yTPLJ4fhJ/xv8epVv8dg==": {
+    "one_minus_ned": 0.6731759583009582,
+    "rank_by": "eval_test_data/dev"
+  },
+  "KF90F37YdcRCRAtHGP5jAQ==": {
+    "one_minus_ned": 0.9420736133539377,
+    "rank_by": "stage1m_3060/dev"
+  },
+  "MShcO2grqicK0E6ze4+kRg==": {
+    "one_minus_ned": 0.9128343560348275,
+    "rank_by": "stage1m_3060/dev"
+  },
+  "McXeyR63ICjJW3bwmVeAqQ==": {
+    "one_minus_ned": 0.6815267232767233,
+    "rank_by": "eval_test_data/dev"
+  },
+  "PmmYJzB+I64AUSLEfjQneA==": {
+    "one_minus_ned": 0.6803760637510637,
+    "rank_by": "eval_test_data/dev"
+  },
+  "SUR+3WYY25Dyq4d2gUpzWw==": {
+    "one_minus_ned": 0.9025783309429456,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "VN0YrpZJHldy5Dfbc3SiOA==": {
+    "one_minus_ned": 0.6341964609464609,
+    "rank_by": "eval_test_data/dev"
+  },
+  "WQzFCbWpKTBpDOJDpmR3UA==": {
+    "one_minus_ned": 0.6307241647241647,
+    "rank_by": "eval_test_data/dev"
+  },
+  "WboL4SRj9Y2NxwaOTDfJXQ==": {
+    "one_minus_ned": 0.8968284678707488,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "Wmzm25B5l/o+iI+htqvElA==": {
+    "one_minus_ned": 0.658219474969475,
+    "rank_by": "eval_test_data/dev"
+  },
+  "XUyPpMNLbQo/fsqBjg8mLg==": {
+    "one_minus_ned": 0.6823447663447664,
+    "rank_by": "eval_test_data/dev"
+  },
+  "cAwZxxZXx+pmiMH5RKGS4w==": {
+    "one_minus_ned": 0.6197685832685833,
+    "rank_by": "eval_test_data/dev"
+  },
+  "d0d/1VseK54wKlwxG3n4Ow==": {
+    "one_minus_ned": 0.9132508910081952,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "dK7Lj4RsTGTcSptnuvP+RA==": {
+    "one_minus_ned": 0.6470381886631887,
+    "rank_by": "eval_test_data/dev"
+  },
+  "g/ubr0EybzzqXNLbWicHJg==": {
+    "one_minus_ned": 0.5303394290894291,
+    "rank_by": "eval_test_data/dev"
+  },
+  "hDLY36UfG83i5zc2cCsqqg==": {
+    "one_minus_ned": 0.9042201636563084,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "iUwMs+o2ytzh7kolQmpMEw==": {
+    "one_minus_ned": 0.6829563584563584,
+    "rank_by": "eval_test_data/dev"
+  },
+  "iX3fpoSZerdh8KZFEAeoFg==": {
+    "one_minus_ned": 0.6622634865134865,
+    "rank_by": "eval_test_data/dev"
+  },
+  "lPsCyi3D4CYZlC8Y+UbVPQ==": {
+    "one_minus_ned": 0.5942990065490066,
+    "rank_by": "eval_test_data/dev"
+  },
+  "nsSKHiPJBWXRu07kiCrpRg==": {
+    "one_minus_ned": 0.9096643885603154,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "oSeUc237BNrAV53zTSvbnQ==": {
+    "one_minus_ned": 0.6049281089281089,
+    "rank_by": "eval_test_data/dev"
+  },
+  "okSgu49XTKM7ZBXZA7XKag==": {
+    "one_minus_ned": 0.8041940138780759,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "rzsT3Fm5AQD10cmoen816A==": {
+    "one_minus_ned": 0.47494679394679395,
+    "rank_by": "eval_test_data/dev"
+  },
+  "sBZPCEx2skTXPVoyrnPmYA==": {
+    "one_minus_ned": 0.915412982639224,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "uvf4+TPRLr4vnZWg+LhZDg==": {
+    "one_minus_ned": 0.9313804996009043,
+    "rank_by": "stage1m_3060/dev"
+  },
+  "v8OT8U+MYQfqdk579sKEZQ==": {
+    "one_minus_ned": 0.8901785035113967,
+    "rank_by": "stage1b_quick_3060/dev"
+  },
+  "vFqGU+YO0m1Z/dDqF3jjIg==": {
+    "one_minus_ned": 0.6794919617419617,
+    "rank_by": "eval_test_data/dev"
+  },
+  "zIIO4RjRQPZJQaA2X1DvmQ==": {
+    "one_minus_ned": 0.6562814639064639,
+    "rank_by": "eval_test_data/dev"
+  }
+}

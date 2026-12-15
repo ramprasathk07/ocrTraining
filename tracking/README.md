@@ -113,18 +113,82 @@ Open http://127.0.0.1:9898 → experiment `checkpoints`. Filter with, for exampl
 
 **Shortlist:** `python -m tracking.catalog --config configs/checkpoints.toml --top 5` writes the experiment `checkpoints-top5`. Parent runs are the same; child runs and models only for each run's 5 best checkpoints: highest 1-NED on the run's `rank_by` eval, then lowest dev loss. Each child carries a `rank` tag. The `checkpoints` experiment is untouched.
 
-## Export a W&B run's five newest checkpoints for MLflow import
+## Evaluate the top five adapters per W&B run
 
-On the GPU server, with the training run's W&B artifacts available and evaluation data converted:
+Use an authorized GPU server for the private data. From the repository root, copy the
+entire local `dataEngine/data/test_data/src_golden/` tree and its sibling
+`id_overrides.toml` to those same paths on the server. Keep both out of Git.
+The optional server archive contains the runtime and configs only.
+
+On Linux with Python 3.12 and a CUDA 11.8 compatible GPU, run from the unpacked root
 
 ```bash
-python scripts/evaluate_wandb_latest.py \
-    --eval-config configs/stage1/1m_multilingual.toml \
-    --split test --latest 5 --nproc 1 \
-    --output outputs/eval/mlflow_import_bundle.json
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt pyarrow
+python -c 'import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())'
+wandb login
+python -m scripts.evaluate_wandb_latest --entity New_103 --plan
 ```
 
-Without `--run`, it finds the newest W&B `train` run in `WANDB_PROJECT` (defaults to `hindi-doc-ocr`) and `WANDB_ENTITY`, then uses the newest five model artifacts from that run. It skips newer training runs if they have no model artifacts. Pass `--run entity/project/run-id` to select a run explicitly. The script downloads and converts public evaluation datasets referenced by the chosen eval config, evaluates the checkpoints, then evaluates DeepSeek-OCR, DeepSeek-OCR-2, Unlimited-OCR and Unlimited-OCR-2 with the existing golden test configs. The 49 golden pages are private/manual data: place them under `dataEngine/data/test_data/src_golden` before running; the script validates and converts them. It writes score reports into `outputs/eval/mlflow_import_bundle.json`; prediction files remain on the server. It does not log to W&B or MLflow. Per-checkpoint W&B artifacts require `WANDB_LOG_MODEL=checkpoint` on the training run. Copy the JSON bundle back to the repo when complete. Use `--skip-baselines` to omit the four reference models, or repeat `--baseline-config NAME=PATH` to override a baseline config.
+On AMD use matching ROCm torch 2.6.0 and torchvision 0.21.0 builds before installing
+`pip install -e '.[train]' pyarrow`. Eager attention needs no flash-attn build.
+
+Check `outputs/eval/mlflow_import_bundle.plan.json`. The plan reads W&B manifests and
+trainer states across all accessible projects in the entity, regardless of WANDB_PROJECT.
+Use repeated `--project NAME` or `--run entity/project/id` to restrict the scan.
+The script skips eval jobs and lists runs with no compatible root-level PEFT adapters.
+Only artifacts actually uploaded to W&B can be recovered. Duplicate final weights and
+duplicate steps count once per run. Runs with fewer than five checkpoints contribute all.
+
+Ranking follows the local checkpoint catalog. The committed digest index matches 38
+adapters to their existing dev 1-NED scores. Refresh with `python -m tracking.shortlist`
+only on the PC with the reports and weights. Higher scored adapters come first, then
+lower dev loss measured at the saved step. Unscored slots use newest steps first and
+carry `selection=unscored`. The new test sets never determine selection.
+
+```bash
+mkdir -p outputs/eval
+nohup python -u -m scripts.evaluate_wandb_latest --entity New_103 --top 5 \
+  --test-size 500 --nproc 1 > outputs/eval/top5.log 2>&1 &
+tail -f outputs/eval/top5.log
+```
+
+The runner reconstructs missing merged bases when it finds the exact parent adapter
+digests in the scan. Otherwise copy the required merged folders from this PC.
+
+| PC folder | Server folder |
+|---|---|
+| `outputs/runs/stage1a_printed/checkpoint-2500/merged` | `outputs/runs/stage1a_printed/checkpoint-2500/merged` |
+| `ckpt_mi300x/stage1b_checkpoint-2000_merged` | `outputs/runs/stage1b_handwritten/checkpoint-2000/merged` |
+
+Every adapter gets the same **500 test files total** sampled round-robin from the 16
+Stage 1M public sources with seed 1234. Then every adapter gets all golden test regions
+(538 from 49 pages in the current set, 1024 view). Missing public sources stop the run.
+The default prepares both datasets. Use `--skip-data-prep` only with converted records and
+images already in place. Add `--baselines` to include DeepSeek-OCR 1 and 2 and
+Unlimited-OCR 1 and 2. Increase `--nproc` for multiple GPUs.
+
+Rerun the same command to resume after a failure. Use another `--output` for a new
+selection or dataset. Scores are saved atomically after each model and suite.
+Check `complete`, `errors` and `skipped` in the bundle. Raw samples and predictions under
+`outputs/wandb_checkpoints` are private and stay on the server.
+
+### Import on this PC
+
+Copy only `outputs/eval/mlflow_import_bundle.json` back. With the local MLflow server
+running on port 9898, use the project environment and run
+
+```powershell
+.\.venv\Scripts\python.exe -m tracking.import_bundle outputs/eval/mlflow_import_bundle.json --tracking-uri http://127.0.0.1:9898
+```
+
+The importer creates one run and Models entry per result in `wandb-top5-eval`.
+It logs both suites, all metric groups and a score JSON artifact. Repeating an identical
+import skips finished results. The existing catalog is untouched. Incomplete bundles
+require explicit `--partial` and yield separate entries when full results arrive.
+
+### Local catalog columns
 
 - **`[columns]`** in `configs/checkpoints.toml` puts reports of one test set under one column (e.g. the golden evals of every start model → `golden_1024/test`); otherwise each eval config is its own, mostly empty, column.
 - **`top_metrics`** lists the only Models-tab columns of the shortlist (golden CER / WER / 1-NED / exact, public dev CER per source, printed-English CER). All other scores stay on each checkpoint's run.

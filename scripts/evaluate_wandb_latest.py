@@ -1,242 +1,299 @@
-"""Evaluate recent W&B checkpoint artifacts and reference models, then export score JSON.
-
-Run from the repository root on the GPU server, for example:
-
-    python scripts/evaluate_wandb_latest.py --run entity/project/run_id \\
-        --eval-config configs/stage1/1m_multilingual.toml --split test
-
-W&B must have model artifacts for the run. For per-save uploads, training must have used
-WANDB_LOG_MODEL=checkpoint. This script deliberately disables tracker logging in its child
-evaluation processes: the JSON bundle is intended to be copied elsewhere and imported into
-MLflow after review. Public eval sources are downloaded and converted automatically. Golden
-test pages require the team's private/manual source files under dataEngine/data/test_data/src_golden.
-"""
-
-from __future__ import annotations
+"""Score top OCR adapters from every W&B training run on public test files, then golden regions."""
 
 import argparse
+import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 import tracking
-
+from evaluation.shortlist import PUBLIC, cohort, config, prepare
+from tracking.shortlist import INDEX, WEIGHTS, candidates, file_digest, select
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_WANDB_PROJECT = "hindi-doc-ocr"
-BASELINE_CONFIGS = {
-    "deepseek_ocr1": "outputs/eval/ref_dsocr1_golden.toml",
-    "deepseek_ocr2": "outputs/eval/base_golden_test_3060.toml",
-    "unlimited_ocr1": "outputs/eval/ref_uocr1_golden.toml",
-    "unlimited_ocr2": "outputs/eval/ref_uocr2_golden.toml",
-}
+CACHE = Path("outputs/wandb_checkpoints")
+BASE = "deepseek-ai/DeepSeek-OCR-2"
+PRINTED = "outputs/runs/stage1a_printed/checkpoint-2500/merged"
+HAND = "outputs/runs/stage1b_handwritten/checkpoint-2000/merged"
+# Verified parent adapters, independent of W&B project names and version numbers.
+PARENTS = {PRINTED: (BASE, "9CLO3PuE8+xke6dwSU1pjQ=="), HAND: (PRINTED, "nzljRO+OuBB8Cbu1d28VZA==")}
+MODEL = config(PUBLIC)["model"] | {"name_or_path": BASE}
 
 
-def artifact_step(artifact) -> int | None:
-    """Get checkpoint step from W&B artifact metadata or its name."""
-    metadata = artifact.metadata or {}
-    for key in ("global_step", "step", "checkpoint_step"):
-        value = metadata.get(key)
-        if value is not None and str(value).isdigit():
-            return int(value)
-    match = re.search(r"checkpoint[-_](\d+)", artifact.name, re.IGNORECASE)
-    if match:
-        return int(match.group(1))
-    return None
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False), "utf8")
+    tmp.replace(path)
 
 
-def latest_model_artifacts(run_path: str | None, project: str, entity: str | None, count: int):
-    try:
-        import wandb
-    except ImportError as exc:
-        raise SystemExit("Install W&B on the server: pip install 'wandb>=0.18,<0.20'") from exc
+def key(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:24]
 
-    api = wandb.Api()
-    if run_path:
-        run = api.run(run_path)
-        candidates = [run]
-    else:
-        entity = entity or getattr(api.viewer, "username", None)
-        if not entity:
-            raise SystemExit("Set WANDB_ENTITY in .env or pass --entity for W&B run discovery.")
-        path = f"{entity}/{project}"
-        candidates = list(api.runs(path, order="-created_at", per_page=100))
-        candidates = [run for run in candidates if getattr(run, "job_type", None) == "train"]
-        if not candidates:
-            raise SystemExit(
-                f"No W&B training runs found in {path}. Set WANDB_ENTITY/WANDB_PROJECT, "
-                "or pass --run entity/project/run-id."
-            )
 
-    run, artifacts = None, []
-    for candidate in candidates:
-        models = [a for a in candidate.logged_artifacts() if a.type == "model"]
-        if models:
-            run, artifacts = candidate, models
-            break
-    if run is None:
-        raise SystemExit(
-            "No model artifacts found on the latest W&B training run(s). Enable "
-            "WANDB_LOG_MODEL=checkpoint during training (or log checkpoint artifacts)."
-        )
-    # Prefer explicit checkpoint-number metadata/name. Fall back to artifact creation time.
-    artifacts.sort(
-        key=lambda a: (
-            artifact_step(a) is not None,
-            artifact_step(a) if artifact_step(a) is not None else 0,
-            a.created_at or "",
-        ),
-        reverse=True,
+def runs(api, args):
+    if args.run:
+        for path in dict.fromkeys(args.run):
+            yield api.run(path)
+        return
+    if not args.entity:
+        raise SystemExit("Specify --entity or WANDB_ENTITY")
+    projects = args.project or [p.name for p in api.projects(args.entity)]
+    for project in dict.fromkeys(projects):
+        for run in api.runs(f"{args.entity}/{project}"):
+            if run.job_type not in ("eval", "evaluation"):
+                yield run
+
+
+def download(artifact):
+    folder = CACHE / key(artifact.qualified_name)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("adapter_config.json", WEIGHTS):
+        entry = artifact.get_entry(name)
+        path = folder / name
+        if not path.exists() or file_digest(path) != entry.digest:
+            entry.download(root=str(folder))
+        if file_digest(path) != entry.digest:
+            raise ValueError(f"Digest mismatch for {artifact.qualified_name}/{name}")
+    return folder
+
+
+def ensure_base(name, available):
+    if name == BASE:
+        return
+    if name not in PARENTS and name != "outputs/runs/stage1b_handwritten/merged":
+        raise ValueError(f"Unsupported adapter base: {name}")
+    target = Path(name)
+    if (target / "config.json").is_file() and any(target.glob("*.safetensors")):
+        return
+    if name not in PARENTS or PARENTS[name][1] not in available:
+        raise FileNotFoundError(f"Copy the exact merged model to {target}; parent absent from scan")
+    parent, digest = PARENTS[name]
+    ensure_base(parent, available)
+    folder = download(available[digest])
+    from models.deepseek_ocr.loader import ModelConfig, load_model, load_tokenizer
+    from training.__main__ import save_merged
+
+    cfg = ModelConfig(**(MODEL | {"name_or_path": parent}))
+    print(f"Building {target} from {parent} and {folder}", flush=True)
+    staging = target.with_name("merged.build")
+    save_merged(load_model(cfg, folder), load_tokenizer(cfg), staging)
+    staging.rename(target)
+
+
+def discover(api, args, bundle):
+    scores = json.loads(INDEX.read_text("utf8"))
+    available, pending = {}, []
+    for run in runs(api, args):
+        path = f"{run.entity}/{run.project}/{run.id}"
+        print(f"Inspecting {path}", flush=True)
+        try:
+            rows = candidates(run, CACHE, scores)
+        except Exception as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+            bundle["errors"][path] = type(exc).__name__
+            continue
+        if not rows:
+            bundle["skipped"].append(path)
+            continue
+        available.update({row["digest"]: artifact for row, artifact in rows})
+        for row, artifact in select(rows, args.top):
+            result = dict(row, run=path, run_name=run.name, scores={})
+            bundle["results"].append(result)
+            pending.append((result, artifact))
+            print(f"  #{row['rank']} step {row['step']} ({row['selection']})")
+    return available, pending
+
+
+def evaluate(row, folder, suite, profile, items_path, nproc):
+    from evaluation.__main__ import eval_dir
+
+    model = row["model"]
+    raw = dict(
+        name=f"{suite}_{key([profile, model])}",
+        model=model,
+        eval=dict(output_dir=str(CACHE / "references"), no_repeat_ngram_size=35),
     )
-    return run, artifacts[:count]
-
-
-def report_path(config_path: Path, split: str) -> Path:
-    import tomllib
-
-    raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
-    return ROOT / raw["eval"]["report_dir"] / f"report_{split}.json"
-
-
-def prepare_datasets(eval_config: Path, workers: int, include_golden: bool) -> None:
-    """Download public source archives and generate records needed by the eval suite."""
-    import tomllib
-
-    raw_eval = tomllib.loads(eval_config.read_text(encoding="utf-8"))
-    source_names = {source["name"] for source in raw_eval["eval"]["sources"]}
-    train_cfg_path = ROOT / "configs/data/training_data.toml"
-    test_cfg_path = ROOT / "configs/data/test_data.toml"
-    train_cfg = tomllib.loads(train_cfg_path.read_text(encoding="utf-8"))
-    test_cfg = tomllib.loads(test_cfg_path.read_text(encoding="utf-8"))
-    train_sources = {source["name"] for source in train_cfg["sources"]}
-    test_sources = {source["name"] for source in test_cfg["sources"]}
-
-    def cli(*args: str) -> None:
-        subprocess.run([sys.executable, "-m", "dataEngine", *args], cwd=ROOT, check=True)
-
-    # Golden pages are private/manual input. Convert them if already present; otherwise
-    # dataEngine reports the expected local folder and stops clearly.
-    if include_golden or {"golden_regions", "golden_pages"} & source_names:
-        cli("--config", "configs/data/test_data.toml", "golden")
-        cli("--config", "configs/data/test_data.toml", "split")
-        cli("--config", "configs/data/test_data.toml", "--workers", str(workers),
-            "crops", "--source", "golden_regions")
-
-    # Public datasets are fetched with checksum verification and converted from the canonical
-    # training-data config. Its source names match the eval suite's source names.
-    for name in sorted(source_names & train_sources):
-        cli("--config", "configs/data/training_data.toml", "download", "--source", name)
-        cli("--config", "configs/data/training_data.toml", "--workers", str(workers),
-            "crops", "--source", name)
-
-    # Catch mismatched suite names early instead of starting a long model load before failure.
-    available = train_sources | test_sources
-    unknown = source_names - available - {"golden_regions", "golden_pages"}
-    if unknown:
-        raise SystemExit(f"No data preparation config for eval source(s): {sorted(unknown)}")
-
-
-def run_evaluation(config: Path, split: str, checkpoint: str | None, nproc: int) -> dict:
-    command = [sys.executable, "-m", "evaluation", "--config", str(config), "--split", split]
-    if checkpoint is not None:
-        command += ["--checkpoint", checkpoint]
-
-    env = os.environ.copy()
-    # Keep eval results local; metrics are exported in the bundle for later MLflow import.
-    # Empty values also prevent tracking.load_env() from restoring entries from .env.
-    for key in ("WANDB_API_KEY", "MLFLOW_TRACKING_URI", "MLFLOW_EXPERIMENT_NAME"):
-        env[key] = ""
+    checkpoint = str(folder) if folder else "start"
+    out = eval_dir(checkpoint, raw, "test")
+    job = out / "job.json"
+    write(job, dict(raw=raw, checkpoint=checkpoint, items=str(items_path)))
+    command = [sys.executable]
     if nproc > 1:
-        command = [sys.executable, "-m", "torch.distributed.run", f"--nproc_per_node={nproc}", *command[1:]]
-    subprocess.run(command, cwd=ROOT, env=env, check=True)
-    path = report_path(config, split)
-    if not path.is_file():
-        raise FileNotFoundError(f"Evaluation completed but report is missing: {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
+        command += ["-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={nproc}"]
+    command += ["-m", "evaluation.shortlist", str(job)]
+    env = os.environ | {"WANDB_API_KEY": "", "MLFLOW_TRACKING_URI": "", "WANDB_MODE": "disabled"}
+    subprocess.run(command, check=True, env=env)
+    scores = json.loads((out / "scores.json").read_text("utf8"))
+    if scores["all"]["n"] != profile["n"]:
+        raise ValueError(f"Wrong item count in {out}")
+    return scores
 
 
-def main() -> None:
+def references():
+    for name, revision, infer in [
+        (BASE, MODEL["revision"], None),
+        ("deepseek-ai/DeepSeek-OCR", "9f30c71f441d010e5429c532364a86705536c53a", {}),
+        (
+            "baidu/Unlimited-OCR",
+            "17613a82366d5139300f00cf8984aef90dbfe57f",
+            {"prompt": "<image>document parsing."},
+        ),
+        (
+            "baidu/Unlimited-OCR-2",
+            "cb16b920ec2249c4b280f3aa67942e00b5099122",
+            {"prompt": "<PAGE><image>Multi page parsing.", "strip": ["<PAGE>"]},
+        ),
+    ]:
+        yield dict(
+            run="reference",
+            run_name=name,
+            artifact=name,
+            step=0,
+            rank=0,
+            scores={},
+            model=MODEL | dict(name_or_path=name, revision=revision, infer=infer),
+        )
+
+
+def execute(api, args):
+    bundle = dict(
+        schema_version=2,
+        top=args.top,
+        datasets={},
+        results=[],
+        skipped=[],
+        errors={},
+        complete=False,
+    )
+    available, pending = discover(api, args, bundle)
+    if not pending:
+        raise SystemExit(
+            "No usable OCR adapters found. Check W&B entity, projects and artifact access."
+        )
+    if args.baselines:
+        for row in references():
+            pending.append((row, None))
+            bundle["results"].append(row)
+    if args.plan:
+        plan = args.output.with_suffix(".plan.json")
+        write(plan, bundle)
+        print(f"Selected {len(pending)} models. See {plan} for skipped runs and errors.")
+        if bundle["errors"]:
+            raise SystemExit("Discovery incomplete. Inspect the plan before starting evaluation.")
+        return
+    previous = json.loads(args.output.read_text("utf8")) if args.output.exists() else {}
+    old = {(r["run"], r["artifact"]): r for r in previous.get("results", [])}
+    if previous and (
+        previous.get("schema_version") != 2
+        or not set(old).issubset({(r["run"], r["artifact"]) for r, _ in pending})
+    ):
+        raise SystemExit(
+            "Selection changed. Use a different --output to preserve the previous run."
+        )
+    for row, artifact in pending:
+        prior = old.get((row["run"], row["artifact"]))
+        if (
+            prior
+            and prior.get("digest") == row.get("digest")
+            and prior.get("model")
+            and (
+                prior["model"] == row["model"]
+                if not artifact
+                else prior["model"] == MODEL | {"name_or_path": prior["model"]["name_or_path"]}
+            )
+        ):
+            row["model"] = prior["model"]
+            row["scores"] = prior["scores"]
+            if set(row["scores"]) == {"public", "golden"}:
+                if "folder" in prior:
+                    row["folder"] = prior["folder"]
+                continue
+        try:
+            if artifact:
+                folder = download(artifact)
+                base = json.loads((folder / "adapter_config.json").read_text("utf8"))[
+                    "base_model_name_or_path"
+                ]
+                model = MODEL | {"name_or_path": base}
+                if row.get("model") != model:
+                    row["scores"] = {}
+                row["model"] = model
+                ensure_base(base, available)
+                row["folder"] = folder.as_posix()
+        except Exception as exc:
+            bundle["errors"][row["artifact"]] = type(exc).__name__
+            print(f"{row['artifact']}: {exc}", file=sys.stderr)
+    bundle["datasets"] = previous.get("datasets", {})
+    for suite in ("public", "golden"):
+        if suite in bundle["datasets"] and all(suite in row["scores"] for row, _ in pending):
+            if suite == "public" and args.test_size != bundle["datasets"][suite]["n"]:
+                raise SystemExit("Test size changed. Choose a fresh --output.")
+            continue
+        if not args.skip_data_prep:
+            prepare(suite, args.workers)
+        items, profile = cohort(suite, args.test_size)
+        if profile != bundle["datasets"].get(suite, profile):
+            raise SystemExit("Dataset changed. Choose a fresh --output.")
+        bundle["datasets"][suite] = profile
+        items_path = CACHE / f"{suite}_{profile['digest']}.json"
+        write(items_path, items)
+        write(args.output, bundle)
+        for row, _artifact in pending:
+            if suite in row["scores"] or row["artifact"] in bundle["errors"]:
+                continue
+            print(f"{suite}: {row['artifact']}", flush=True)
+            try:
+                row["scores"][suite] = evaluate(
+                    row, row.get("folder"), suite, profile, items_path, args.nproc
+                )
+            except Exception as exc:
+                bundle["errors"][row["artifact"] + "/" + suite] = type(exc).__name__
+                print(f"{row['artifact']}: {exc}", file=sys.stderr)
+            write(args.output, bundle)
+    bundle["complete"] = not bundle["errors"]
+    write(args.output, bundle)
+    if not bundle["complete"]:
+        raise SystemExit(
+            f"Partial results saved in {args.output}. Check errors and rerun to resume."
+        )
+    print(f"Saved {len(pending)} models to {args.output}")
+
+
+def main():
+    os.chdir(ROOT)
     tracking.load_env()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", help="Optional W&B run path; defaults to latest training run")
-    parser.add_argument("--project", default=os.environ.get("WANDB_PROJECT", DEFAULT_WANDB_PROJECT))
-    parser.add_argument("--entity", default=os.environ.get("WANDB_ENTITY") or None)
-    parser.add_argument("--eval-config", required=True, type=Path, help="Suite for W&B checkpoints")
-    parser.add_argument("--split", choices=("dev", "test"), default="test")
-    parser.add_argument("--latest", type=int, default=5, help="Number of newest checkpoint artifacts")
-    parser.add_argument("--nproc", type=int, default=1, help="GPU process count; default 1")
-    parser.add_argument("--workers", type=int, default=8, help="CPU workers for data conversion")
-    parser.add_argument("--output", type=Path, default=Path("outputs/eval/mlflow_import_bundle.json"))
-    parser.add_argument("--skip-baselines", action="store_true")
-    parser.add_argument("--skip-data-prep", action="store_true",
-                        help="Use existing converted eval data; default downloads/prepares it")
-    parser.add_argument("--baseline-config", action="append", default=[], metavar="NAME=PATH",
-                        help="Override/add baseline config; repeatable")
+    parser.add_argument("--entity", default=os.getenv("WANDB_ENTITY"))
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--project", action="append", help="Repeat to restrict projects (default all)"
+    )
+    scope.add_argument(
+        "--run", action="append", help="Repeat entity/project/run-id to restrict runs"
+    )
+    parser.add_argument("--top", type=int, default=5)
+    parser.add_argument("--test-size", type=int, default=500)
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--nproc", type=int, default=1)
+    parser.add_argument(
+        "--output", type=Path, default=Path("outputs/eval/mlflow_import_bundle.json")
+    )
+    parser.add_argument("--skip-data-prep", action="store_true")
+    parser.add_argument("--baselines", action="store_true", help="Also score four reference models")
+    parser.add_argument(
+        "--plan",
+        action="store_true",
+        help="List selections without downloading weights or evaluating",
+    )
     args = parser.parse_args()
-    if args.latest < 1 or args.nproc < 1:
-        parser.error("--latest and --nproc must be positive")
+    if min(args.top, args.test_size, args.workers, args.nproc) < 1:
+        parser.error("Counts must be positive")
+    import wandb
 
-    eval_config = (ROOT / args.eval_config).resolve()
-    if not eval_config.is_file():
-        parser.error(f"Evaluation config not found: {eval_config}")
-    if args.workers < 1:
-        parser.error("--workers must be positive")
-    if not args.skip_data_prep:
-        prepare_datasets(eval_config, args.workers, include_golden=not args.skip_baselines)
-    run, artifacts = latest_model_artifacts(args.run, args.project, args.entity, args.latest)
-    run_path = args.run or f"{run.entity}/{run.project}/{run.id}"
-    bundle = {
-        "schema_version": 1,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "wandb": {"run_path": run_path, "run_name": run.name, "run_id": run.id},
-        "split": args.split,
-        "checkpoint_eval_config": str(eval_config.relative_to(ROOT)),
-        "results": [],
-    }
-
-    artifact_root = ROOT / "outputs" / "wandb_checkpoints" / run.id
-    artifact_root.mkdir(parents=True, exist_ok=True)
-    for index, artifact in enumerate(artifacts, start=1):
-        destination = artifact_root / f"{index:02d}_{artifact.name.replace(':', '_')}"
-        destination.mkdir(parents=True, exist_ok=True)
-        downloaded = Path(artifact.download(root=str(destination))).resolve()
-        step = artifact_step(artifact)
-        scores = run_evaluation(eval_config, args.split, str(downloaded), args.nproc)
-        bundle["results"].append({
-            "name": f"{run.name or run.id}/checkpoint-{step if step is not None else artifact.version}",
-            "role": "finetuned_checkpoint",
-            "checkpoint_step": step,
-            "wandb_artifact": artifact.qualified_name,
-            "scores": scores,
-        })
-
-    if not args.skip_baselines:
-        configs = dict(BASELINE_CONFIGS)
-        for value in args.baseline_config:
-            name, sep, path = value.partition("=")
-            if not sep or not name or not path:
-                parser.error(f"Invalid --baseline-config {value!r}; expected NAME=PATH")
-            configs[name] = path
-        for name, path in configs.items():
-            config = (ROOT / path).resolve()
-            if not config.is_file():
-                raise FileNotFoundError(f"Baseline config missing: {config}")
-            scores = run_evaluation(config, args.split, None, args.nproc)
-            bundle["results"].append({
-                "name": name,
-                "role": "baseline",
-                "config": str(config.relative_to(ROOT)),
-                "scores": scores,
-            })
-
-    output = (ROOT / args.output).resolve()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Wrote {len(bundle['results'])} result(s) to {output}")
+    execute(wandb.Api(), args)
 
 
 if __name__ == "__main__":
