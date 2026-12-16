@@ -9,7 +9,7 @@ report/*
 
 # Golden data is private and contains personal information. Never commit it.
 dataEngine/data/
-
+auth/
 # Private planning notes (chat exports)
 docs/ChatGPT-*.md
 write-ups/

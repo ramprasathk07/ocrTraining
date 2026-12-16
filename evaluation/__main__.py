@@ -24,7 +24,6 @@ import json
 import logging
 import random
 import time
-import tomllib
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -35,6 +34,7 @@ from accelerate.utils import gather_object
 from tqdm import tqdm
 
 import tracking
+from dataEngine.storage import read_config, storage_path
 from dataEngine.tasks import get_task, page_blocks, read_split
 from evaluation.metrics import cer
 from evaluation.prompts import drift_warnings, prompts_used, record_run
@@ -250,9 +250,9 @@ def main(argv: list[str] | None = None) -> None:
     tracking.load_env()
     state = PartialState()
     logging.basicConfig(level=logging.INFO if state.is_main_process else logging.WARNING)
-    raw = tomllib.loads(args.config.read_text(encoding="utf-8"))
+    raw = read_config(args.config)
     validate_gates(raw["eval"].get("gates", []))
-    checkpoints = args.checkpoint or [START]
+    checkpoints = [storage_path(c).as_posix() for c in args.checkpoint or [START]]
 
     items, skipped = select_items(raw, args.split)
     if not items:

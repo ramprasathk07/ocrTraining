@@ -8,11 +8,11 @@ What a run trains is defined by:
 """
 
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 from dataEngine.records import LEVELS, PAGE_LEVEL
+from dataEngine.storage import read_config
 from dataEngine.tasks import get_task
 from models.deepseek_ocr.inputs import ImageConfig
 from models.deepseek_ocr.loader import ModelConfig
@@ -141,7 +141,7 @@ def _paths(table: dict, *keys: str) -> dict:
 
 
 def load_config(path: Path) -> RunConfig:
-    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    raw = read_config(path)
     data = dict(raw["data"])
     sources = tuple(
         SourceConfig(**_paths(s, "path", "root", "splits")) for s in data.pop("sources")

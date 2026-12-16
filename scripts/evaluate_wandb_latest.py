@@ -6,10 +6,12 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import tracking
-from evaluation.shortlist import CATEGORIES, PUBLIC, cohort, config, prepare
+from dataEngine.storage import logical_path, storage_path, storage_root
+from evaluation.shortlist import CATEGORIES, PUBLIC, cohort, prepare
 from tracking.shortlist import INDEX, WEIGHTS, candidates, file_digest, select
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,7 @@ PRINTED = "outputs/runs/stage1a_printed/checkpoint-2500/merged"
 HAND = "outputs/runs/stage1b_handwritten/checkpoint-2000/merged"
 # Verified parent adapters, independent of W&B project names and version numbers.
 PARENTS = {PRINTED: (BASE, "9CLO3PuE8+xke6dwSU1pjQ=="), HAND: (PRINTED, "nzljRO+OuBB8Cbu1d28VZA==")}
-MODEL = config(PUBLIC)["model"] | {"name_or_path": BASE}
+MODEL = tomllib.loads((ROOT / PUBLIC).read_text("utf8"))["model"] | {"name_or_path": BASE}
 
 
 def write(path, data):
@@ -48,7 +50,7 @@ def runs(api, args):
 
 
 def download(artifact):
-    folder = CACHE / key(artifact.qualified_name)
+    folder = storage_path(CACHE) / key(artifact.qualified_name)
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("adapter_config.json", WEIGHTS):
         entry = artifact.get_entry(name)
@@ -65,7 +67,7 @@ def ensure_base(name, available):
         return
     if name not in PARENTS and name != "outputs/runs/stage1b_handwritten/merged":
         raise ValueError(f"Unsupported adapter base: {name}")
-    target = Path(name)
+    target = storage_path(name)
     if (target / "config.json").is_file() and any(target.glob("*.safetensors")):
         return
     if name not in PARENTS or PARENTS[name][1] not in available:
@@ -76,7 +78,7 @@ def ensure_base(name, available):
     from models.deepseek_ocr.loader import ModelConfig, load_model, load_tokenizer
     from training.__main__ import save_merged
 
-    cfg = ModelConfig(**(MODEL | {"name_or_path": parent}))
+    cfg = ModelConfig(**(MODEL | {"name_or_path": storage_path(parent).as_posix()}))
     print(f"Building {target} from {parent} and {folder}", flush=True)
     staging = target.with_name("merged.build")
     save_merged(load_model(cfg, folder), load_tokenizer(cfg), staging)
@@ -90,7 +92,7 @@ def discover(api, args, bundle):
         path = f"{run.entity}/{run.project}/{run.id}"
         print(f"Inspecting {path}", flush=True)
         try:
-            rows = candidates(run, CACHE, scores)
+            rows = candidates(run, storage_path(CACHE), scores)
         except Exception as exc:
             print(f"{path}: {exc}", file=sys.stderr)
             bundle["errors"][path] = type(exc).__name__
@@ -113,10 +115,10 @@ def evaluate(row, folder, suite, profile, items_path, nproc):
     model = row["model"]
     raw = dict(
         name=f"{suite}_{key([profile, model])}",
-        model=model,
-        eval=dict(output_dir=str(CACHE / "references"), no_repeat_ngram_size=35),
+        model=model | {"name_or_path": storage_path(model["name_or_path"]).as_posix()},
+        eval=dict(output_dir=str(storage_path(CACHE) / "references"), no_repeat_ngram_size=35),
     )
-    checkpoint = str(folder) if folder else "start"
+    checkpoint = str(storage_path(folder)) if folder else "start"
     out = eval_dir(checkpoint, raw, "test")
     job = out / "job.json"
     write(job, dict(raw=raw, checkpoint=checkpoint, items=str(items_path)))
@@ -224,12 +226,13 @@ def execute(api, args):
                 base = json.loads((folder / "adapter_config.json").read_text("utf8"))[
                     "base_model_name_or_path"
                 ]
+                base = logical_path(base)
                 model = MODEL | {"name_or_path": base}
                 if row.get("model") != model:
                     row["scores"] = {}
                 row["model"] = model
                 ensure_base(base, available)
-                row["folder"] = folder.as_posix()
+                row["folder"] = logical_path(folder)
         except Exception as exc:
             bundle["errors"][row["artifact"]] = type(exc).__name__
             print(f"{row['artifact']}: {exc}", file=sys.stderr)
@@ -243,7 +246,7 @@ def execute(api, args):
         if profile != bundle["datasets"].get(suite, profile):
             raise SystemExit("Dataset changed. Choose a fresh --output.")
         bundle["datasets"][suite] = profile
-        items_path = CACHE / f"{suite}_{profile['digest']}.json"
+        items_path = storage_path(CACHE) / f"{suite}_{profile['digest']}.json"
         write(items_path, items)
         write(args.output, bundle)
         for row, _artifact in pending:
@@ -307,6 +310,9 @@ def main():
         help="List selections without downloading weights or evaluating",
     )
     args = parser.parse_args()
+    args.output = storage_path(args.output)
+    if storage_root():
+        print(f"Storage directory {storage_root()}, bundle {args.output}", flush=True)
     if min(args.top, args.test_size, args.workers, args.nproc) < 1:
         parser.error("Counts must be positive")
     if args.check_data:

@@ -24,6 +24,7 @@ from dataEngine.parallel import parallel_map
 from dataEngine.records import PageRecord, read_pages, write_jsonl
 from dataEngine.sources import CONVERTERS
 from dataEngine.splits import assign_splits, write_splits
+from dataEngine.storage import read_config
 
 log = logging.getLogger("dataEngine")
 
@@ -142,7 +143,7 @@ def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
+    cfg = read_config(args.config)
 
     if args.step == "download":
         run_download(cfg, args.source)

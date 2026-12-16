@@ -208,12 +208,15 @@ def test_two_projects_resume_and_import(tmp_path, monkeypatch):
     assert client.search_runs([eid])[0].data.metrics["golden/test/cer"] == 0.3
 
 
-def test_worker_scores_and_caches(tmp_path, monkeypatch):
+@pytest.mark.parametrize("external", [False, True])
+def test_worker_scores_and_caches(tmp_path, monkeypatch, external):
     pytest.importorskip("accelerate")
     from evaluation import __main__ as engine
 
-    folder = tmp_path / "adapter"
-    folder.mkdir()
+    if external:
+        monkeypatch.setenv("OCR_DATA_ROOT", str(tmp_path))
+    folder = tmp_path / "outputs/wandb_checkpoints/adapter"
+    folder.mkdir(parents=True)
     (folder / "adapter_config.json").write_text("{}")
     item = dict(
         id="1",
@@ -235,10 +238,16 @@ def test_worker_scores_and_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "generate_text", lambda *args: ("abc", True))
 
     def execute_worker(cmd, **kwargs):
-        suite.worker(json.loads(Path(cmd[-1]).read_text()))
+        job = json.loads(Path(cmd[-1]).read_text())
+        assert Path(job["checkpoint"]) == folder
+        if external:
+            assert Path(job["raw"]["model"]["name_or_path"]) == tmp_path / runner.PRINTED
+        suite.worker(job)
 
     monkeypatch.setattr(runner.subprocess, "run", execute_worker)
-    args = ({"model": runner.MODEL}, str(folder), "public", {"n": 1}, items, 1)
+    model_cfg = runner.MODEL | {"name_or_path": runner.PRINTED} if external else runner.MODEL
+    adapter = str(folder.relative_to(tmp_path)) if external else str(folder)
+    args = ({"model": model_cfg}, adapter, "public", {"n": 1}, items, 1)
     scores = runner.evaluate(*args)
     assert scores["all"]["exact_match"] == 1
     monkeypatch.setattr(engine, "load_model", None)

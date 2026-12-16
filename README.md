@@ -187,6 +187,49 @@ cp .env.example .env                                      # optional: W&B / MLfl
 
 The model's own code needs transformers **4.46.3**, which is pinned. Do not upgrade it.
 
+### External storage on a GPU server
+
+Set `OCR_DATA_ROOT=/data/sknigam/ocrTraining` in the repository's `.env` or export it
+in the shell. The shell takes precedence. Leave it unset for the original layout.
+Run commands from the code checkout. The TOML configs stay there. The data engine,
+training, sweep, evaluation and W&B shortlist resolve paths starting with
+`downloads/`, `dataEngine/data/`, `outputs/`, `report/` and `ckpt_mi300x/` under the
+external directory. Explicit absolute paths and Hugging Face model IDs stay unchanged.
+
+Stop jobs using these folders before relocating existing files. For a fresh destination
+on Linux, run the following once from the checkout. This **moves** the three directories
+and preserves their relative layout, including private golden inputs and locked splits.
+If a destination already exists, check its contents before merging the two copies.
+
+```bash
+export OCR_DATA_ROOT=/data/sknigam/ocrTraining
+(
+  set -e
+  umask 077
+  mkdir -p "$OCR_DATA_ROOT/dataEngine"
+  for dir in downloads dataEngine/data outputs; do
+    if [ -e "$OCR_DATA_ROOT/$dir" ]; then
+      echo "Already exists: $OCR_DATA_ROOT/$dir" >&2
+      exit 1
+    fi
+    test -d "$dir"
+  done
+  for dir in downloads dataEngine/data outputs; do
+    mv -nT "$dir" "$OCR_DATA_ROOT/$dir"
+    test ! -e "$dir"
+  done
+)
+python -m scripts.evaluate_wandb_latest --check-data
+```
+
+For new SSH sessions also save the setting in `.env`. If you use W&B training logs,
+set `WANDB_DIR=/data/sknigam/ocrTraining` there as well. Move existing private reports
+and any local `ckpt_mi300x` checkpoints to their corresponding paths if applicable.
+Shell redirection uses the shell environment, so export the root before redirecting
+logs to `"$OCR_DATA_ROOT/outputs/eval/hi_en_4x500.log"`. The default server bundle
+will be `/data/sknigam/ocrTraining/outputs/eval/hi_en_4x500.json`. Copy it back before
+running the PC importer. Changing only the storage prefix preserves dataset hashes.
+
 **Data, train, evaluate:**
 
 ```bash

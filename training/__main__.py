@@ -35,6 +35,7 @@ from transformers.trainer_callback import ProgressCallback
 from transformers.trainer_utils import get_last_checkpoint
 
 import tracking
+from dataEngine.storage import storage_path
 from models.deepseek_ocr.inputs import collate
 from models.deepseek_ocr.loader import load_model, load_tokenizer
 from training.config import RunConfig, grad_accum_steps, load_config
@@ -270,7 +271,7 @@ def main() -> None:
     if args.smoke:
         smoke(cfg)
     elif args.merge:
-        merge(cfg, args.merge)
+        merge(cfg, storage_path(args.merge))
     else:
         train(cfg, args.config, args.profile, args.resume)
 

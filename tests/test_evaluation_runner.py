@@ -118,7 +118,7 @@ def test_whole_pipeline_with_a_stub_model(golden_test_set, monkeypatch):
     raw = _raw(tmp)
     config = tmp / "eval.toml"
     config.write_text("", encoding="utf-8")
-    monkeypatch.setattr(runner.tomllib, "loads", lambda _: raw)
+    monkeypatch.setattr(runner, "read_config", lambda _: raw)
     monkeypatch.setattr(runner, "load_tokenizer", lambda cfg: None)
 
     class Stub:

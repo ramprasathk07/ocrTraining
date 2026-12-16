@@ -5,19 +5,17 @@ import json
 import random
 import subprocess
 import sys
-import tomllib
 from collections import Counter, defaultdict
 from itertools import zip_longest
 from pathlib import Path
+
+from dataEngine.storage import logical_path, storage_path
+from dataEngine.storage import read_config as config
 
 PUBLIC = Path("configs/eval/hi_en_categories.toml")
 GOLDEN = Path("configs/data/test_data.toml")
 TRAIN = Path("configs/data/training_data.toml")
 CATEGORIES = ("hi_handwritten", "hi_printed", "en_handwritten", "en_printed")
-
-
-def config(path):
-    return tomllib.loads(path.read_text("utf8"))
 
 
 def prepare(suite, workers):
@@ -91,7 +89,7 @@ def printed_english(lines, size, seed):
     if not fonts:
         fonts = [ImageFont.load_default(size=32)]
     rng = random.Random(seed)
-    folder = Path("outputs/eval/hi_en_printed_test")
+    folder = storage_path("outputs/eval/hi_en_printed_test")
     folder.mkdir(parents=True, exist_ok=True)
     generated = []
     seen = set()
@@ -166,7 +164,9 @@ def cohort(suite, size):
         extra = dict(categories=dict(counts), synthetic_sources=["en_printed_lines"])
     digest = hashlib.sha256()
     for item in items:
-        digest.update(json.dumps(item, sort_keys=True).encode())
+        # Match the platform's original str(Path) even after relocating the dataset.
+        portable = item | {"image": str(Path(logical_path(item["image"])))}
+        digest.update(json.dumps(portable, sort_keys=True).encode())
         digest.update(Path(item["image"]).read_bytes())
     return items, dict(
         n=len(items),

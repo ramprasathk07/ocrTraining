@@ -251,7 +251,11 @@ def main():
     parser.add_argument("--stop", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     horizon = {"screen": 1500, "short": 750, "original": 3000}[args.plan]
-    root = args.output / (args.plan + ("_bench" if args.benchmark else ""))
+    from dataEngine.storage import storage_path
+    from tracking import load_env
+
+    load_env()
+    root = storage_path(args.output) / (args.plan + ("_bench" if args.benchmark else ""))
     if args.worker:
         worker(args, root, horizon)
         return

@@ -15,6 +15,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from dataEngine.records import CropRecord, read_crops, write_jsonl
+from dataEngine.storage import storage_path
+from tracking import load_env
 
 FONTS = ["arial", "times", "calibri", "cour", "georgia", "verdana", "tahoma", "segoeui"]
 
@@ -78,6 +80,9 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=100, help="images per source")
     parser.add_argument("--seed", type=int, default=1234)
     args = parser.parse_args()
+    load_env()
+    args.iam = storage_path(args.iam)
+    args.out = storage_path(args.out)
 
     text = [r.text for r in read_crops(args.iam) if r.split == "test"]
     rng = random.Random(args.seed)
