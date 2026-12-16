@@ -1,4 +1,8 @@
+import hashlib
+import io
 import json
+import urllib.error
+import urllib.request
 import zipfile
 
 import pytest
@@ -54,18 +58,95 @@ def test_download_refuses_a_wrong_sha256(repo_tmp):
     assert list(dest.iterdir()) == []  # nothing unpacked, nothing recorded
 
 
-def test_download_refuses_a_truncated_stream(repo_tmp, monkeypatch):
-    import io
-    import urllib.request
+def _response(payload, length, status=200, **headers):
+    response = io.BytesIO(payload)
+    response.status = status
+    response.headers = {"Content-Length": str(length), **headers}
+    return response
 
-    response = io.BytesIO(b"PK only 29 bytes of 100......")
-    response.headers = {"Content-Length": "100"}
+
+def test_download_refuses_a_truncated_stream(repo_tmp, monkeypatch):
+    monkeypatch.setattr("dataEngine.download.ATTEMPTS", 1)
+    response = _response(b"PK only 29 bytes of 100......", 100)
     monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: response)
     dest = repo_tmp / "dest"
 
     with pytest.raises(SystemExit, match="got 29 of 100 bytes"):
         download(_entry(dest, "https://example.org/train.zip"))
-    assert list(dest.iterdir()) == []  # the partial file is gone, nothing recorded
+    assert (dest / "train.zip.part").stat().st_size == 29
+    assert not (dest / "provenance.json").exists()
+    assert not (dest / "train.zip").exists()
+
+
+@pytest.mark.parametrize("resume", [True, False])
+def test_retry_range_or_full_response(tmp_path, monkeypatch, resume):
+    requests = []
+
+    def serve(req, timeout):
+        requests.append(req)
+        if len(requests) == 1:
+            return _response(b"abc", 6, ETag='"id"')
+        assert req.get_header("Range") == "bytes=3-"
+        assert req.get_header("If-range") == '"id"'
+        if resume:
+            return _response(b"def", 3, 206, **{"Content-Range": "bytes 3-5/6"})
+        return _response(b"abcdef", 6)
+
+    monkeypatch.setattr(urllib.request, "urlopen", serve)
+    monkeypatch.setattr("dataEngine.download.time.sleep", lambda _: None)
+    assert download(
+        _entry(
+            tmp_path,
+            "https://example.org/test.parquet",
+            sha256=hashlib.sha256(b"abcdef").hexdigest(),
+        )
+    )
+    assert (tmp_path / "test.parquet").read_bytes() == b"abcdef"
+    assert len(requests) == 2
+    assert not list(tmp_path.glob("*.part*"))
+
+
+def test_resume_after_restart_rejects_wrong_range(tmp_path, monkeypatch):
+    (tmp_path / "test.parquet.part").write_bytes(b"abc")
+    responses = iter(
+        [
+            _response(b"cdef", 4, 206, **{"Content-Range": "bytes 2-5/6"}),
+            _response(b"def", 3, 206, **{"Content-Range": "bytes 3-5/6"}),
+        ]
+    )
+
+    def serve(req, timeout):
+        assert req.get_header("Range") == "bytes=3-"
+        return next(responses)
+
+    monkeypatch.setattr(urllib.request, "urlopen", serve)
+    monkeypatch.setattr("dataEngine.download.time.sleep", lambda _: None)
+    assert download(
+        _entry(
+            tmp_path,
+            "https://example.org/test.parquet",
+            sha256=hashlib.sha256(b"abcdef").hexdigest(),
+        )
+    )
+    assert (tmp_path / "test.parquet").read_bytes() == b"abcdef"
+
+
+def test_stale_range_restarts(tmp_path, monkeypatch):
+    (tmp_path / "test.parquet.part").write_bytes(b"stale")
+
+    def serve(req, timeout):
+        if req.has_header("Range"):
+            raise urllib.error.HTTPError(req.full_url, 416, "Out of range", {}, None)
+        return _response(b"abc", 3)
+
+    monkeypatch.setattr(urllib.request, "urlopen", serve)
+    monkeypatch.setattr("dataEngine.download.time.sleep", lambda _: None)
+    assert download(
+        _entry(
+            tmp_path, "https://example.org/test.parquet", sha256=hashlib.sha256(b"abc").hexdigest()
+        )
+    )
+    assert (tmp_path / "test.parquet").read_bytes() == b"abc"
 
 
 def test_manual_download_is_ready_only_once_files_are_there(repo_tmp):
