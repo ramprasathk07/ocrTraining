@@ -50,8 +50,6 @@ def prepare_printed(prepare):
 
 
 def start_tracking(args, out, seed, micro, horizon, count, optimizer):
-    import wandb
-
     # Keep the same W&B run across screening, promotion and crash recovery.
     identity = out / "wandb-id.json"
     if not identity.exists():
@@ -61,11 +59,14 @@ def start_tracking(args, out, seed, micro, horizon, count, optimizer):
         raise ValueError("Project changed. Use a fresh --output.")
     os.environ["WANDB_LOG_MODEL"] = "false"
     os.environ["WANDB_PROJECT"] = args.project
+    import wandb
+
+    offline = os.getenv("WANDB_MODE") == "offline"
     return wandb.init(
         project=args.project,
         id=saved["id"],
-        resume="allow",
-        mode="online",
+        resume=None if offline else "allow",
+        mode="offline" if offline else "online",
         name=NAMES[args.worker],
         group=f"printed-1a-{args.plan}",
         job_type="train",
@@ -298,7 +299,11 @@ def worker(args, root, horizon):
             750 * result["seconds_per_step"] + metrics["eval_runtime"] * 2000 / len(dev)
         ) / 3600
     if run is not None:
-        result["wandb_url"] = run.url
+        if run.offline:
+            result["wandb_dir"] = str(Path(run.dir).parent)
+            print("Offline W&B run", result["wandb_dir"], flush=True)
+        else:
+            result["wandb_url"] = run.url
         run.summary.update(result)
         run.finish()
     (out / f"{stop}.json").write_text(json.dumps(result, indent=2))
