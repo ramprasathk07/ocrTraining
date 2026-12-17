@@ -8,15 +8,82 @@ import os
 import subprocess
 import sys
 import time
+import uuid
+from collections import Counter
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 METHODS = ("rank", "wide", "selective", "full")
+PROJECT = "hindi-ocr-printed-1a-sweep-20261217"
+NAMES = dict(
+    zip(METHODS, ("01-lora-r32", "02-lora-wide", "03-vision-projector", "04-full"), strict=True)
+)
 BATCH = 64
 INTERVAL = 750
 CONFIG = Path("configs/stage1/1a_printed.toml")
 VISION = "model.qwen2_model.model.model.layers"
+
+
+def prepare_printed(prepare):
+    from dataEngine.storage import storage_path
+
+    records = storage_path("outputs/data/crops/mozhi_hi/records.jsonl")
+
+    def counts():
+        if not records.exists():
+            return Counter()
+        with records.open(encoding="utf8") as rows:
+            return Counter(json.loads(row)["split"] for row in rows)
+
+    split = counts()
+    if prepare and (not split["train"] or split["dev"] < 2000):
+        cli = [sys.executable, "-m", "dataEngine", "--config", "configs/data/training_data.toml"]
+        for step in ("download", "crops"):
+            subprocess.run([*cli, step, "--source", "mozhi_hi"], check=True)
+        split = counts()
+    print("Mozhi Hindi", dict(split), flush=True)
+    if not split["train"] or split["dev"] < 2000:
+        raise SystemExit(
+            f"Missing Mozhi training or validation data at {records}. Use --prepare-data."
+        )
+
+
+def start_tracking(args, out, seed, micro, horizon, count, optimizer):
+    import wandb
+
+    # Keep the same W&B run across screening, promotion and crash recovery.
+    identity = out / "wandb-id.json"
+    if not identity.exists():
+        identity.write_text(json.dumps(dict(project=args.project, id=uuid.uuid4().hex[:16])))
+    saved = json.loads(identity.read_text())
+    if saved["project"] != args.project:
+        raise ValueError("Project changed. Use a fresh --output.")
+    os.environ["WANDB_LOG_MODEL"] = "false"
+    os.environ["WANDB_PROJECT"] = args.project
+    return wandb.init(
+        project=args.project,
+        id=saved["id"],
+        resume="allow",
+        mode="online",
+        name=NAMES[args.worker],
+        group=f"printed-1a-{args.plan}",
+        job_type="train",
+        tags=["1A", "mozhi_hi", args.worker],
+        dir=str(out.resolve()),
+        config=dict(
+            method=args.worker,
+            dataset="mozhi_hi",
+            seed=seed,
+            global_batch=BATCH,
+            micro_batch=micro,
+            planned_steps=horizon,
+            validation_interval=INTERVAL,
+            trainable_parameters=count,
+            optimizer_name=type(optimizer).__name__,
+            initial_lrs=[g["lr"] for g in optimizer.param_groups],
+        ),
+    )
 
 
 def setup(model, cfg, method):
@@ -132,6 +199,7 @@ def worker(args, root, horizon):
             micro=args.micro,
             config=cfg.raw,
             attention=base.attn_implementation,
+            project=args.project,
             plan=hashlib.sha256(repr((train.plan, dev.plan)).encode()).hexdigest(),
         ),
         sort_keys=True,
@@ -165,6 +233,7 @@ def worker(args, root, horizon):
                 control.should_save = not benchmark
 
     benchmark = args.benchmark
+    run = None if benchmark else start_tracking(args, out, seed, micro, horizon, count, optimizer)
     timer = StopAt()
     params = TrainingArguments(
         output_dir=str(out),
@@ -188,7 +257,8 @@ def worker(args, root, horizon):
         label_names=["labels"],
         remove_unused_columns=False,
         dataloader_num_workers=2,
-        report_to=[],
+        run_name=NAMES[method],
+        report_to=[] if benchmark else ["wandb"],
         skip_memory_metrics=True,
     )
     trainer = PlannedOrderTrainer(
@@ -227,11 +297,17 @@ def worker(args, root, horizon):
         result["estimated_hours_per_750"] = (
             750 * result["seconds_per_step"] + metrics["eval_runtime"] * 2000 / len(dev)
         ) / 3600
+    if run is not None:
+        result["wandb_url"] = run.url
+        run.summary.update(result)
+        run.finish()
     (out / f"{stop}.json").write_text(json.dumps(result, indent=2))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", default=PROJECT)
+    parser.add_argument("--prepare-data", action="store_true", help="Prepare missing Mozhi splits")
     parser.add_argument(
         "--plan",
         choices=["screen", "short", "original"],
@@ -262,6 +338,8 @@ def main():
     stops = [5] if args.benchmark else list(range(INTERVAL, horizon + 1, INTERVAL))
     if args.dry_run:
         print(
+            args.project,
+            NAMES,
             root,
             METHODS,
             "validation steps",
@@ -274,7 +352,6 @@ def main():
         return
 
     import torch
-    from bitsandbytes.optim import AdamW8bit  # noqa: F401
 
     if (
         int(os.getenv("WORLD_SIZE", "1")) != 1
@@ -288,12 +365,16 @@ def main():
     )
     if free < 24 * 2**30:
         parser.error("Insufficient free VRAM for full run. Target a free 40 GB GPU.")
+    from bitsandbytes.optim import AdamW8bit  # noqa: F401
+
+    prepare_printed(args.prepare_data)
     methods = METHODS
     summary = []
+    failed = []
 
     def run(method, stop):
         path = root / method / f"{stop}.json"
-        subprocess.run(
+        process = subprocess.run(
             [
                 sys.executable,
                 "-m",
@@ -304,8 +385,12 @@ def main():
                 "--stop",
                 str(stop),
             ],
-            check=True,
+            check=False,
         )
+        if process.returncode:
+            failed.append((method, stop))
+            print("Worker failed", method, stop, process.returncode, flush=True)
+            return None
         row = json.loads(path.read_text())
         print(row, flush=True)
         summary.append(row)
@@ -313,11 +398,13 @@ def main():
         return row
 
     if args.plan == "screen" and not args.benchmark:
-        results = [run(method, 750) for method in METHODS]
+        results = [row for method in METHODS if (row := run(method, 750))]
         methods = [r["method"] for r in sorted(results, key=lambda r: r["loss"])[:2]]
         print("Continuing by lowest dev loss", methods, flush=True)
     for method in methods:
         run(method, stops[-1])
+    if failed:
+        raise SystemExit(f"Failed workers: {failed}. Check the log before resuming.")
     if args.benchmark:
         times = sorted(row["estimated_hours_per_750"] for row in summary)
         low = high = sum(times)
