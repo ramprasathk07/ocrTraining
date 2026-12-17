@@ -8,10 +8,17 @@ from tracking import load_env
 
 
 def check_wandb():
+    exported = "WANDB_API_KEY" in os.environ
     load_env()
     if os.getenv("WANDB_MODE") == "offline":
         print("W&B offline. Metrics stay on disk until synced.")
         return
+    if exported:
+        print("WANDB_API_KEY is inherited from the shell and overrides .env.")
+    elif os.getenv("WANDB_API_KEY"):
+        print("Using WANDB_API_KEY from the server checkout's .env.")
+    else:
+        print("No WANDB_API_KEY in the environment. Using W&B login settings.")
     url = os.getenv("WANDB_BASE_URL", "https://api.wandb.ai").rstrip("/") + "/graphql"
     proxy = requests.utils.select_proxy(url, requests.utils.get_environ_proxies(url))
     print("W&B HTTPS route:", "configured proxy" if proxy else "direct", flush=True)
