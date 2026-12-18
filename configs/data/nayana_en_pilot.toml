@@ -5,7 +5,7 @@ name = "nayana_en"
 converter = "nayana"
 lang = "en"
 root = "downloads/nayana_en_2025"
-shards = 1
+shards = 2   # one shard gave only 120 train pages per language (4x repeats)
 out_dir = "outputs/data/crops/nayana_en_pilot"
 dev_percent = 50
 
@@ -15,4 +15,5 @@ dest = "downloads/nayana_en_2025"
 licence = "CC BY-NC 4.0 with supplemental terms, Cognitive Lab, Kolavi et al. (2025)"
 archives = [
     { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00000-of-00081.parquet", sha256 = "cac9b7b5765d25eb8eecbd2942e7b5cc11510c2c7d7f465b1f8f9ec7a3d2920a" },
+    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00001-of-00081.parquet", sha256 = "d6026ec132c8eabd7e0c0aa8ca3ee59e8fbb07cdbc8797a3f237dd72e1d229e9" },
 ]

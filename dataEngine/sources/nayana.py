@@ -24,6 +24,13 @@ def document_split(page_id, dev_percent):
     return "dev" if bucket < dev_percent else "train"
 
 
+def faint(data, boxes):
+    """A labeled box with no pixel darker than 245 shows text too faint to read: target unlearnable."""
+    with Image.open(io.BytesIO(data)) as image:
+        gray = image.convert("L")
+        return any(gray.crop(box).getextrema()[0] >= 245 for box in boxes)
+
+
 def text_boxes(regions):
     """Only localized regions have labels. Outside text must not enter free OCR."""
     return tuple(
@@ -94,6 +101,9 @@ def convert(source: dict, out_dir: Path, workers: int) -> int:
                     except ValueError as error:
                         skipped[str(error)] += 1
                         continue
+                if faint(data, text_boxes(row["regions.json"])):
+                    skipped["faint labeled region"] += 1
+                    continue
                 path = images / f"{key}.jpg"
                 path.write_bytes(data)
                 counts[split] += 1

@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from dataEngine.records import read_crops
-from dataEngine.sources.nayana import document_split, text_boxes, transcript
+from dataEngine.sources.nayana import document_split, faint, text_boxes, transcript
 from dataEngine.storage import read_config
 from models.deepseek_ocr.inputs import load_image
 from tracking.lineage import sha256
@@ -58,6 +58,9 @@ def check(cfg):
                     except ValueError:
                         counts["filtered_layout_or_text"] += 1
                         continue
+                if faint(data, text_boxes(regions)):
+                    counts["filtered_faint"] += 1
+                    continue
                 record = remaining.pop(uid, None)
                 if (
                     record is None

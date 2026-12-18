@@ -38,9 +38,10 @@ def test_parquet_hindi(tmp_path):
     import pyarrow.parquet as pq
 
     rows = []
-    for i in range(40):
+    for i in range(41):  # the last page is white: its labeled text is unreadable
         data = io.BytesIO()
-        Image.new("RGB", (32, 32), (i * 6, 0, 0)).save(data, format="JPEG", quality=100)
+        color = (i * 6, 0, 0) if i < 40 else "white"
+        Image.new("RGB", (32, 32), color).save(data, format="JPEG", quality=100)
         rows.append(
             {
                 "image_id.txt": f"document_{i}_page_1",
@@ -57,7 +58,9 @@ def test_parquet_hindi(tmp_path):
     assert all(
         r.text == "हिन्दी" and r.level == "page" and (out / r.image).exists() for r in records
     )
-    assert json.loads((out / "quality.json").read_text())["total"] == 40
+    quality = json.loads((out / "quality.json").read_text())
+    assert quality["total"] == 41 and quality["skipped"] == {"faint labeled region": 1}
+    assert len(records) == 40
 
     from scripts.check_nayana import check
     from tracking.lineage import sha256
@@ -74,7 +77,7 @@ def test_parquet_hindi(tmp_path):
     )
     archive = dict(url=shard.name, sha256=sha256(shard))
     cfg = {"sources": [source], "downloads": [{"archives": [archive]}]}
-    assert sum(check(cfg).values()) == 40
+    assert check(cfg)["filtered_faint"] == 1
     (out / records[0].image).write_bytes(b"incorrect image")
     with pytest.raises(ValueError, match="Wrong image"):
         check(cfg)
