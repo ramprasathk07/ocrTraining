@@ -145,5 +145,6 @@ Record each answer here when the user gives it. Never re-ask a recorded decision
 | Stage 1A redo | Printed Hindi + English only. Train on Mozhi words, Line OCR v4 (real + synthetic lines), NayanaOCR 2025 hi + en pages (en = same documents, `english_text`). A Hindi Nayana region is one line (its breaks come from the English source) | 2026-12-18 |
 | Nayana split | `sha256(document id) % 100 < dev_percent`, same in every language: pilot 50% held out, full run 10% | 2026-12-18 |
 | 1A full mix | Words 45%, lines 30% (real 2.5 / synthetic 27.5), Hindi pages 20%, English pages 5%: 354K samples, every source 1.5-3 passes | 2026-12-18 |
+| Trainable parts (1A final) | "Wide" LoRA, the 1A sweep winner (750-step dev loss 0.096 vs 0.209 attention-only r32, 0.559 vision+projector): decoder attention + dense MLP (layer 0) + projector r32/α64 lr 1e-4, DeepEncoder V2 attention + MLP r16/α32 lr 5e-5 = 13,580,288 params. Experts, router, SAM, embeddings, LM head frozen | 2026-12-18 |
 | 1A server | One A100 40GB (`configs/hardware/a100_40gb.toml`), `scripts/run_stage1a_full.sh`; W&B project `hindi-doc-ocr-stage1a-final` | 2026-12-18 |
 | Not in 1A | IIIT Synthetic R (32-px synthetic words, no licence stated, login), scene-text sets, held sources | 2026-12-18 |

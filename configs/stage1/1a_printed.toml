@@ -23,16 +23,18 @@ base_size = 1024
 image_size = 768
 crop_mode = false
 
-[lora]   # decoder attention (default group); MoE experts, router, SAM, convs, projector frozen
+[lora]   # "wide" (scripts/stage1a_sweep.py, 750 steps: dev loss 0.096 vs 0.209 attention-only r32).
+# Default group: decoder attention + dense MLP (layer 0, never MoE experts/router) + projector.
+# SAM, convs, experts, router, embeddings, LM head stay frozen. 13,580,288 trainable.
+r = 32
+alpha = 64
+dropout = 0.05
+target_modules = 'model\.(layers|qwen2_model\.model\.model\.layers)\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj)|model\.projector\.layers'
+
+[[lora.groups]]   # DeepEncoder V2 attention + MLP: half the rank and learning rate
+pattern = 'qwen2_model\..*'
 r = 16
 alpha = 32
-dropout = 0.05
-target_modules = 'model\.(layers|qwen2_model\.model\.model\.layers)\.\d+\.self_attn\.[qkvo]_proj'
-
-[[lora.groups]]   # DeepEncoder V2 attention: smaller rank and learning rate
-pattern = 'qwen2_model\..*'
-r = 8
-alpha = 16
 learning_rate = 5e-5
 
 [train]

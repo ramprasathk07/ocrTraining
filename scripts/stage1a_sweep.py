@@ -23,6 +23,8 @@ BATCH = 64
 INTERVAL = 750
 CONFIG = Path("configs/stage1/1a_printed.toml")
 VISION = "model.qwen2_model.model.model.layers"
+# The sweep's own baseline; 1a_printed.toml now trains the "wide" winner.
+ATTENTION = r"model\.(layers|qwen2_model\.model\.model\.layers)\.\d+\.self_attn\.[qkvo]_proj"
 
 
 def prepare_printed(prepare):
@@ -145,7 +147,7 @@ def setup(model, cfg, method):
             [{"params": ps, "lr": rates[k]} for k, ps in groups.items()], weight_decay=0.01
         )
 
-    targets = cfg.lora.target_modules
+    targets = ATTENTION
     if method == "wide":
         # Only dense MLPs. Do not match routed or shared experts.
         targets += (

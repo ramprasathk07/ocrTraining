@@ -30,7 +30,12 @@ FROZEN = [  # real module names from the OCR-2 inventory
 ATTENTION = DECODER_ATTENTION + ENCODER_ATTENTION
 # what each Stage 1 config adapts, the encoder group's and the decoder's (rank, alpha)
 LORA = {
-    "1a_printed": (ATTENTION, (8, 16), (16, 32)),
+    # "wide" from the 1A sweep: + dense decoder MLP (layer 0) and the projector
+    "1a_printed": (
+        ATTENTION + ENCODER_MLP + ["model.layers.0.mlp.gate_proj", "model.projector.layers"],
+        (16, 32),
+        (32, 64),
+    ),
     "1b_handwritten": (ATTENTION + ENCODER_MLP, (32, 64), (32, 64)),  # more data, two languages
     "1c_joint": (ATTENTION, (8, 16), (16, 32)),
     # 11 more scripts: the decoder's shared experts learn to write them
