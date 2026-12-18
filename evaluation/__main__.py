@@ -1,6 +1,7 @@
 """Before/after evaluation. The same command runs on 1 or N GPUs:
 
-    torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test \\
+    torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml \
+        --split test --allow-test-split \\
         --checkpoint start [--checkpoint outputs/runs/stage1a_printed/merged ...]
 
 `start` is the config's starting model ([model].name_or_path). A folder with
@@ -19,7 +20,6 @@ comparing checkpoints. With W&B / MLflow keys in .env, each checkpoint's scores 
 """
 
 import argparse
-import hashlib
 import json
 import logging
 import random
@@ -38,15 +38,24 @@ from dataEngine.storage import read_config, storage_path
 from dataEngine.tasks import get_task, page_blocks, read_split
 from evaluation.metrics import cer
 from evaluation.prompts import drift_warnings, prompts_used, record_run
-from evaluation.report import biggest_changes, check_gate, markdown_report, score, validate_gates
+from evaluation.report import (
+    biggest_changes,
+    bootstrap_cer,
+    canaries,
+    check_gate,
+    markdown_report,
+    score,
+    validate_gates,
+)
 from models.deepseek_ocr.generate import generate_text
 from models.deepseek_ocr.inputs import ImageConfig
 from models.deepseek_ocr.loader import ModelConfig, load_model, load_tokenizer
 from models.deepseek_ocr.reference import generate_reference
+from tracking.lineage import digest, git_state, read_lineage, sha256, weights
+from training.validation import SOURCE_KEYS
 
 log = logging.getLogger("evaluation")
 START = "start"
-SOURCE_KEYS = {"name", "task", "path", "limit", "max_new_tokens", "image", "root", "splits"}
 
 
 def select_items(raw: dict, split: str) -> tuple[list[dict], list[str]]:
@@ -80,7 +89,10 @@ def select_items(raw: dict, split: str) -> tuple[list[dict], list[str]]:
                 "image_cfg": image_cfg,
                 "max_new_tokens": source["max_new_tokens"],
             }
+            if sample.text_boxes:
+                item["text_boxes"] = sample.text_boxes
             if pages:
+                item["writer_group"] = digest(record.group_key)
                 item["blocks"] = [
                     {"label": b.label, "box": list(b.box), "text": b.text}
                     for b in page_blocks(record)
@@ -101,16 +113,53 @@ def label(checkpoint: str) -> str:
     return checkpoint if checkpoint == START else "/".join(Path(checkpoint).parts[-2:])
 
 
+def item_hash(items):
+    return digest(
+        [
+            {**item, "image": sha256(Path(item["image"])) if "image" in item else None}
+            for item in items
+        ]
+    )
+
+
+GATE_EXIT = 3  # argparse already uses 2 for usage errors
+
+
+def model_for(raw, checkpoint):
+    model = raw["model"]
+    if checkpoint == START:
+        return model
+    if not _is_adapter(checkpoint):
+        return model | {"name_or_path": checkpoint}
+    info = read_lineage(checkpoint)
+    if info:
+        parent = storage_path(info["parent_model"]).as_posix()
+        return model | {
+            "name_or_path": parent,
+            "revision": info.get("hf_revision") or model["revision"],
+        }
+    return model
+
+
 def fingerprint(items: list[dict], raw: dict, checkpoint: str) -> str:
-    """Changes when items, image modes, token limits, start model or weight files change."""
-    weights = [] if checkpoint == START else sorted(Path(checkpoint).glob("*.safetensors"))
-    key = {
-        "items": [(i["id"], i["prompt"], i["image_cfg"], i["max_new_tokens"]) for i in items],
-        "model": raw["model"],
-        "weights": [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in weights],
-        "no_repeat_ngram_size": raw["eval"]["no_repeat_ngram_size"],
-    }
-    return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
+    """Full content hashes, independent of timestamps and local checkpoint locations."""
+    model = model_for(raw, checkpoint).copy()
+    parent = model.pop("name_or_path")
+    base = weights(parent)
+    info = read_lineage(checkpoint) if checkpoint != START else {}
+    if _is_adapter(checkpoint) and info.get("parent_sha256") and base != info["parent_sha256"]:
+        raise ValueError("Wrong adapter parent")
+    adapter = Path(checkpoint) / "adapter_config.json"
+    return digest(
+        [
+            item_hash(items),
+            model,
+            base or parent,
+            weights(checkpoint) if adapter.is_file() else None,
+            sha256(adapter) if adapter.is_file() else None,
+            raw["eval"]["no_repeat_ngram_size"],
+        ]
+    )
 
 
 def _is_adapter(checkpoint: str) -> bool:
@@ -129,7 +178,7 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
         log.info("%s: reusing predictions in %s", label(checkpoint), out_dir)
         return _read_jsonl(out_dir / "predictions.jsonl")
 
-    model_cfg = ModelConfig(**raw["model"])
+    model_cfg = ModelConfig(**model_for(raw, checkpoint))
     adapter = None
     if checkpoint != START:
         if _is_adapter(checkpoint):
@@ -155,6 +204,8 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
         )
         for item in bar:
             item_start = time.perf_counter()
+            if "text_boxes" in item and model_cfg.infer is not None:
+                raise ValueError("Reference backend does not support partially labeled pages")
             text, finished = generate(
                 model,
                 tokenizer,
@@ -163,6 +214,7 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
                 ImageConfig(**item["image_cfg"]),
                 item["max_new_tokens"],
                 no_repeat,
+                **({"text_boxes": item["text_boxes"]} if "text_boxes" in item else {}),
             )
             seconds = time.perf_counter() - item_start
             predictions.append(
@@ -190,7 +242,13 @@ def run_checkpoint(checkpoint: str, items: list[dict], raw: dict, split: str, st
 
 
 def write_report(
-    raw: dict, split: str, checkpoints: list[str], predictions: list[list[dict]], skipped: list[str]
+    raw: dict,
+    split: str,
+    checkpoints: list[str],
+    predictions: list[list[dict]],
+    skipped: list[str],
+    bootstrap=0,
+    fail_on_gate=False,
 ) -> Path:
     """Scores, gates and biggest changes for all checkpoints → report_<split>.md/.json."""
     gates = raw["eval"].get("gates", [])
@@ -211,9 +269,51 @@ def write_report(
     report = markdown_report(
         title, labels, scores, gate_results, changes, skipped, prompts, warnings
     )
+    names = raw["eval"].get(
+        "canaries",
+        [
+            s["name"]
+            for s in raw.get("data", {}).get("sources", [])
+            if not s["name"].startswith("golden")
+        ],
+    )
+    checks = canaries(scores, names)
+    intervals = (
+        [bootstrap_cer(p, bootstrap, raw["eval"]["seed"]) for p in predictions] if bootstrap else []
+    )
+    if checks:
+        report += "\n## Forgetting canaries (CER change from baseline)\n"
+        for source, entry in checks.items():
+            report += (
+                f"- {source} "
+                + ", ".join("n/a" if x is None else f"{x:+.2%}" for x in entry["delta"])
+                + "\n"
+            )
+    if intervals:
+        report += "\n## Bootstrap 95% CER intervals\n"
+        for name, results in zip(labels, intervals, strict=True):
+            for source, entry in results.items():
+                low, high = entry["ci95"]
+                report += f"- {name} / {source} {low:.2%} to {high:.2%} ({entry['unit']})\n"
+    state = git_state()
     (out_dir / f"report_{split}.md").write_text(report, encoding="utf-8")
     summary = {
         "checkpoints": labels,
+        "split": split,
+        "git_commit": state["commit"],
+        "git_dirty": state["dirty"],
+        "eval_config_sha256": digest(raw),
+        "dataset_fingerprint": item_hash(
+            [
+                {k: v for k, v in p.items() if k not in {"prediction", "finished", "seconds"}}
+                for p in predictions[0]
+            ]
+        ),
+        "checkpoint_lineage": [read_lineage(c) for c in paths],
+        "checkpoint_sha256": [weights(c) for c in paths],
+        "canaries": checks,
+        "bootstrap_rounds": bootstrap,
+        "cer_intervals": intervals,
         "prompts": prompts,
         "prompt_warnings": warnings,
         "scores": scores,
@@ -232,6 +332,10 @@ def write_report(
         log.warning("prompt mismatch: %s", warning)
     failed = sum(g["status"].startswith("fail") for row in gate_results for g in row)
     log.info("report -> %s (%d gate(s) failed)", out_dir / f"report_{split}.md", failed)
+    if fail_on_gate and (
+        skipped or not gates or any(g["status"] != "pass" for row in gate_results for g in row)
+    ):
+        raise SystemExit(GATE_EXIT)
     return out_dir / f"report_{split}.md"
 
 
@@ -246,11 +350,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--split", choices=["dev", "test"], default="dev", help="test only for reports"
     )
+    parser.add_argument("--override", type=Path, action="append", default=[])
+    parser.add_argument("--allow-test-split", action="store_true")
+    parser.add_argument("--fail-on-gate", action="store_true")
+    parser.add_argument("--bootstrap", type=int, default=0)
     args = parser.parse_args(argv)
+    if args.split == "test" and not args.allow_test_split:
+        parser.error("Test is reserved for milestones. Use --allow-test-split")
+    if args.bootstrap < 0:
+        parser.error("Negative bootstrap rounds")
     tracking.load_env()
     state = PartialState()
     logging.basicConfig(level=logging.INFO if state.is_main_process else logging.WARNING)
-    raw = read_config(args.config)
+    raw = read_config(args.config, args.override) if args.override else read_config(args.config)
+    if raw["eval"].get("split", args.split) != args.split:
+        parser.error("Wrong split for this suite")
     validate_gates(raw["eval"].get("gates", []))
     checkpoints = [storage_path(c).as_posix() for c in args.checkpoint or [START]]
 
@@ -259,7 +373,9 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("no evaluation items: convert at least one [[eval.sources]] first")
     predictions = [run_checkpoint(c, items, raw, args.split, state) for c in checkpoints]
     if state.is_main_process:
-        write_report(raw, args.split, checkpoints, predictions, skipped)
+        write_report(
+            raw, args.split, checkpoints, predictions, skipped, args.bootstrap, args.fail_on_gate
+        )
 
 
 if __name__ == "__main__":

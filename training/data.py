@@ -16,7 +16,7 @@ from torch.utils.data import Dataset
 from dataEngine.records import CropRecord, PageRecord
 from dataEngine.tasks import get_task, read_split
 from models.deepseek_ocr.inputs import ImageConfig, encode_sample, load_image
-from training.config import DataConfig, PhaseConfig, SourceConfig
+from training.config import DataConfig, PhaseConfig, RecordSource, SourceConfig
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def plan_samples(
 
 
 def drop_long_targets(
-    records: list[Record], source: SourceConfig, tokenizer, max_tokens: int
+    records: list[Record], source: RecordSource, tokenizer, max_tokens: int
 ) -> tuple[list[Record], int]:
     """Remove records whose target exceeds `max_tokens` (never truncate a target)."""
     if not records:
@@ -121,7 +121,11 @@ class TaskDataset(Dataset):
         sample = get_task(source.task)(self.pools[source_index][record_index], source.image_root)
         image_cfg = source.image or self.image_cfg
         return encode_sample(
-            sample.prompt, sample.target, load_image(sample.image), self.tokenizer, image_cfg
+            sample.prompt,
+            sample.target,
+            load_image(sample.image, sample.text_boxes),
+            self.tokenizer,
+            image_cfg,
         )
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "ocr-training"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hindi document OCR: data engine, DeepSeek-OCR fine-tuning and evaluation."
 requires-python = ">=3.12"
 dependencies = [
@@ -28,14 +28,15 @@ train = [
     "tqdm",
     "requests",
 ]
-dev = ["pytest>=8", "ruff>=0.8"]
+pages = ["pyarrow>=16"]
+dev = ["pytest>=8", "ruff>=0.8", "requests"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["dataEngine*", "models*", "training*", "evaluation*", "tracking*"]
+include = ["dataEngine*", "models*", "training*", "evaluation*", "tracking*", "scripts*"]
 
 [tool.ruff]
 line-length = 100

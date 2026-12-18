@@ -1,0 +1,87 @@
+name = "dev_stage1_gate_v1"
+
+[model]
+name_or_path = "deepseek-ai/DeepSeek-OCR-2"
+revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
+attn_implementation = "eager"
+
+[image]
+base_size = 1024
+image_size = 768
+crop_mode = false
+
+[eval]
+split = "dev"
+output_dir = "outputs/eval/dev_stage1_gate_v1"
+report_dir = "report/dev_stage1_gate_v1"
+prompts_dir = "report/prompts/eval"
+no_repeat_ngram_size = 35
+canaries = ["mozhi_hi", "iam_lines", "iiit_hw_dev"]
+seed = 1234
+
+[[eval.sources]]
+name = "iiit_hw_dev"
+path = "outputs/data/crops/iiit_hw_dev"
+task = "crop_ocr"
+limit = 1000
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_hw_lines"
+path = "outputs/data/crops/icdar24_hw_lines"
+task = "crop_ocr"
+limit = 1000
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "mozhi_hi"
+path = "outputs/data/crops/mozhi_hi"
+task = "crop_ocr"
+limit = 1000
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "icdar24_en_words"
+path = "outputs/data/crops/icdar24_en_words"
+task = "crop_ocr"
+limit = 1000
+max_new_tokens = 1536
+
+[[eval.sources]]
+name = "iam_lines"
+path = "outputs/data/crops/iam_lines"
+task = "crop_ocr"
+limit = 1000
+max_new_tokens = 1536
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.gates]]
+group = "source=mozhi_hi"
+metric = "cer"
+max_absolute_change = 0.005
+
+[[eval.gates]]
+group = "source=iam_lines"
+metric = "cer"
+max_absolute_change = 0.005
+
+[[eval.gates]]
+group = "source=iiit_hw_dev"
+metric = "cer"
+max_absolute_change = 0.005
+
+[[eval.gates]]
+group = "source=icdar24_hw_lines"
+metric = "cer"
+max_absolute_change = 0.005
+
+[[eval.gates]]
+group = "source=icdar24_en_words"
+metric = "cer"
+max_absolute_change = 0.005
+
+[[eval.gates]]
+group = "source=mozhi_hi"
+metric = "cer"
+max_value = 0.03

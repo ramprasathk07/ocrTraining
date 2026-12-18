@@ -31,6 +31,7 @@ import time
 import tomllib
 from pathlib import Path
 
+from dataEngine.storage import merge_config, storage_path
 from tracking import flatten, load_env
 
 log = logging.getLogger("tracking.catalog")
@@ -79,9 +80,12 @@ def read_reports(patterns: list[str], aliases: dict[str, str]) -> dict[str, dict
         raw = tomllib.loads(Path(config).read_text(encoding="utf-8"))
         if "report_dir" not in raw.get("eval", {}):
             continue
+        if Path(config).parent.name == "experiments" and Path(config).name.startswith("1a_"):
+            base = Path(config).parents[1] / "stage1/1a_printed.toml"
+            raw = merge_config(tomllib.loads(base.read_text(encoding="utf8")), raw)
         # evals load the merged model; the catalog lists the adapter it was merged from
         start = label(re.sub(r"[/_]merged$", "", raw["model"]["name_or_path"]))
-        for path in sorted(Path(raw["eval"]["report_dir"]).glob("report_*.json")):
+        for path in sorted(storage_path(raw["eval"]["report_dir"]).glob("report_*.json")):
             if path.resolve() in done:  # two configs can share one report_dir
                 continue
             done.add(path.resolve())
@@ -105,7 +109,7 @@ def read_reports(patterns: list[str], aliases: dict[str, str]) -> dict[str, dict
                 "description": raw.get("stage", {}).get("description", raw["name"]),
                 "config": Path(config).as_posix(),
                 "profile": profile,
-                "digest": digest(profile),
+                "digest": report.get("dataset_fingerprint", digest(profile)),
                 "start": aliases.get(start, start),
                 "rows": {
                     aliases.get(c, c): s for c, s in zip(labels, report["scores"], strict=True)
@@ -131,11 +135,46 @@ def set_columns(reports: dict[str, dict], columns: dict[str, str]) -> None:
             seen[key] = name
 
 
+def discover_runs(runs, root):
+    """Prefer saved recipes. Keep hand-entered hardware and notes for known locations."""
+    runs = [dict(run) for run in runs]
+    by_folder = {}
+    for run in runs:
+        if "checkpoints" in run:
+            path = storage_path(run["checkpoints"])
+            run["checkpoints"] = path.as_posix()
+            by_folder[path.parent.resolve()] = run
+    for folder in sorted(root.glob("*/checkpoint-*"), key=lambda p: p.name):
+        info = read_json(folder / "lineage.json")
+        manifest = read_json(folder / "run_manifest.json")
+        if not info or not manifest:
+            continue
+        path = folder.parent.resolve()
+        if path not in by_folder:
+            run = dict(
+                checkpoints=(folder.parent / "checkpoint-*").as_posix(),
+                notes="From checkpoint lineage",
+            )
+            runs.append(run)
+            by_folder[path] = run
+        run = by_folder[path]
+        run.update(
+            name=info["run_id"],
+            stage=info["stage_id"],
+            commit=info["git_commit"],
+            config=manifest["config_path"],
+            snapshot=manifest["config"],
+            data_overrides={},
+        )
+        run.setdefault("hardware", ", ".join(manifest["override_paths"]) or "recipe")
+    return runs
+
+
 def training_data(run: dict) -> dict | None:
     """The [data] section a run trained with: its config at the commit it ran, plus overrides."""
     if "config" not in run:
         return None
-    raw = tomllib.loads(
+    raw = run.get("snapshot") or tomllib.loads(
         subprocess.run(
             ["git", "show", f"{run['commit']}:{run['config']}"],
             capture_output=True,
@@ -245,7 +284,15 @@ def new_run(client, experiment_id: str, name: str, tags: dict, params: dict, dat
     return run_id
 
 
-def new_model(client, experiment_id: str, name: str, run_id: str, tags: dict, params: dict) -> str:
+def new_model(
+    client,
+    experiment_id: str,
+    name: str,
+    run_id: str,
+    tags: dict,
+    params: dict,
+    model_type: str = "LoRA adapter",
+) -> str:
     """A logged model (a Models-tab row) that points at the run; its weights stay on disk."""
     model = client.create_logged_model(
         experiment_id,
@@ -253,7 +300,7 @@ def new_model(client, experiment_id: str, name: str, run_id: str, tags: dict, pa
         source_run_id=run_id,
         tags=tags,
         params={k: str(v) for k, v in params.items() if v is not None},
-        model_type="LoRA adapter",
+        model_type=model_type,
     )
     client.finalize_logged_model(model.model_id, "READY")
     return model.model_id
@@ -474,7 +521,9 @@ def log_training_run(
             "lora_alpha": adapter.get("lora_alpha"),
             "training_config": data["config"] if data else None,
         }
+        lineage = read_json(folder / "lineage.json")
         child_tags = tags | {
+            **{k: str(v) for k, v in lineage.items() if v is not None},
             "kind": "checkpoint",
             "training_run": run["name"],
             "evaluated": str(bool(evals)).lower(),
@@ -544,6 +593,7 @@ def main() -> None:
     experiment_id = (
         experiment.experiment_id if experiment else client.create_experiment(experiment_name)
     )
+    catalog["runs"] = discover_runs(catalog["runs"], storage_path("outputs/runs"))
     clear(client, experiment_id)
     covered = set()
     keep = set(catalog["top_metrics"]) if args.top and "top_metrics" in catalog else None

@@ -20,7 +20,6 @@ import json
 import logging
 import os
 import platform
-import subprocess
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -38,6 +37,7 @@ import tracking
 from dataEngine.storage import storage_path
 from models.deepseek_ocr.inputs import collate
 from models.deepseek_ocr.loader import load_model, load_tokenizer
+from tracking.lineage import git_state, provenance, read_lineage, require_clean, stamp, weights
 from training.config import RunConfig, grad_accum_steps, load_config
 from training.data import build_datasets
 from training.lora import apply_lora, build_optimizer
@@ -96,16 +96,36 @@ class FinalModelWandbCallback(WandbCallback):
             args.eval_strategy = strategy
 
 
-def _code_version() -> str:
-    try:
-        return subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "not a git repository"
+class LineageCallback(transformers.TrainerCallback):
+    def __init__(self, manifest):
+        self.manifest = manifest
+        self.url = None
+
+    def on_train_begin(self, args, state, control, **kwargs):
+        if state.is_world_process_zero and "wandb" in args.report_to:
+            import wandb
+
+            if wandb.run:
+                self.url = wandb.run.url
+                if "mlflow" in args.report_to:
+                    import mlflow
+
+                    if mlflow.active_run():
+                        mlflow.set_tag("wandb_run_url", self.url)
+
+    def on_save(self, args, state, control, **kwargs):
+        if state.is_world_process_zero:
+            stamp(
+                Path(args.output_dir) / f"checkpoint-{state.global_step}",
+                self.manifest,
+                state.global_step,
+                wandb_url=self.url,
+            )
 
 
-def _write_manifest(cfg: RunConfig, world_size: int, accum: int, data_stats: dict) -> None:
+def _write_manifest(
+    cfg: RunConfig, world_size: int, accum: int, data_stats: dict, metadata: dict
+) -> dict:
     manifest = {
         "config": cfg.raw,
         "resolved": {
@@ -117,7 +137,8 @@ def _write_manifest(cfg: RunConfig, world_size: int, accum: int, data_stats: dic
         "stage": {"id": cfg.stage.id, "starts_from": cfg.stage.starts_from},
         "data": data_stats,
         "prompts": training_prompts(cfg),  # evaluation warns when scored with other prompts
-        "code_version": _code_version(),
+        **metadata,
+        "code_version": metadata["git"]["commit"],
         "versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -131,9 +152,15 @@ def _write_manifest(cfg: RunConfig, world_size: int, accum: int, data_stats: dic
         json.dumps(manifest, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
     )
 
+    return manifest
+
 
 def train(
-    cfg: RunConfig, config_path: Path, profile_steps: int | None = None, resume: bool = False
+    cfg: RunConfig,
+    config_path: Path,
+    metadata: dict,
+    profile_steps: int | None = None,
+    resume: bool = False,
 ) -> None:
     profiling = profile_steps is not None
     world_size = int(os.environ.get("WORLD_SIZE", 1))
@@ -192,7 +219,9 @@ def train(
         label_modules(model)
         trainer.add_callback(ProfileSteps(profile_steps, cfg.train.output_dir / "profile"))
     elif trainer.is_world_process_zero():
-        _write_manifest(cfg, world_size, accum, data_stats)
+        manifest = _write_manifest(cfg, world_size, accum, data_stats, metadata)
+        lineage = LineageCallback(manifest)
+        trainer.add_callback(lineage)
         register_training_run(cfg, config_path)
     last = None
     if resume and cfg.train.output_dir.is_dir():
@@ -210,7 +239,10 @@ def train(
 
     trainer.save_model(str(cfg.train.output_dir / "adapter"))
     if trainer.is_world_process_zero():
+        step = trainer.state.global_step
+        adapter = stamp(cfg.train.output_dir / "adapter", manifest, step, wandb_url=lineage.url)
         save_merged(trainer.model, tokenizer, cfg.train.output_dir / "merged")
+        stamp(cfg.train.output_dir / "merged", manifest, step, adapter["sha256"], lineage.url)
         log.info("saved adapter/ and merged/ in %s", cfg.train.output_dir)
 
 
@@ -230,9 +262,20 @@ def save_merged(model, tokenizer, out_dir: Path) -> None:
 
 def merge(cfg: RunConfig, checkpoint: Path) -> None:
     """Base model (cfg.model) + the checkpoint's adapter → <checkpoint>/merged."""
+    info = read_lineage(checkpoint)
+    if info:
+        manifest = json.loads((checkpoint / "run_manifest.json").read_text("utf8"))
+        if weights(checkpoint) != info["sha256"] or manifest["config"]["model"] != cfg.raw["model"]:
+            raise ValueError("Checkpoint or parent config does not match training")
+        if info.get("parent_sha256") and weights(cfg.model.name_or_path) != info["parent_sha256"]:
+            raise ValueError("Parent weights changed")
     save_merged(
         load_model(cfg.model, adapter=checkpoint), load_tokenizer(cfg.model), checkpoint / "merged"
     )
+    if info:
+        stamp(
+            checkpoint / "merged", manifest, info["step"], info["sha256"], info.get("wandb_run_url")
+        )
     log.info("merged %s -> %s", checkpoint, checkpoint / "merged")
 
 
@@ -257,6 +300,9 @@ def main() -> None:
     parser.add_argument(
         "--resume", action="store_true", help="continue from the last checkpoint in output_dir"
     )
+    parser.add_argument("--override", action="append", type=Path, default=[])
+    parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--run-id")
     args = parser.parse_args()
     rank = int(os.environ.get("RANK", 0))
     logging.basicConfig(
@@ -266,14 +312,35 @@ def main() -> None:
     if args.profile is not None and args.profile < 1:
         parser.error("--profile needs at least 1 step")
     tracking.load_env()
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, args.override, args.run_id)
     set_seed(cfg.train.seed)
     if args.smoke:
         smoke(cfg)
     elif args.merge:
         merge(cfg, storage_path(args.merge))
     else:
-        train(cfg, args.config, args.profile, args.resume)
+        metadata = {}
+        if not args.profile:
+            state = git_state()
+            require_clean(state, args.allow_dirty)
+            out = cfg.train.output_dir
+            previous = out / "run_manifest.json"
+            if not args.resume and (
+                previous.exists()
+                or any(out.glob("checkpoint-*"))
+                or (out / "adapter").exists()
+                or (out / "merged").exists()
+            ):
+                parser.error("Run already exists. Use a fresh --run-id or --resume")
+            metadata = provenance(cfg, args.config, args.override, state)
+            if args.resume:
+                if not previous.exists() or not get_last_checkpoint(str(out)):
+                    parser.error("No saved run to resume")
+                old = json.loads(previous.read_text("utf8"))
+                for key in ("resolved_config_sha256", "parent_model", "dataset_fingerprint"):
+                    if old.get(key) != metadata[key]:
+                        parser.error(f"Resume mismatch: {key}")
+        train(cfg, args.config, metadata, args.profile, args.resume)
 
 
 if __name__ == "__main__":

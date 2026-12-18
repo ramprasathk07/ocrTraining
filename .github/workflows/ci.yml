@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, test, configs, privacy]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - if: matrix.check == 'privacy'
+        run: python -m scripts.ci_guard
+      - if: matrix.check == 'lint'
+        run: |
+          pip install ruff
+          ruff check .
+          ruff format --check .
+      - if: matrix.check == 'test' || matrix.check == 'configs'
+        run: |
+          pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -e '.[dev,pages]' transformers==4.46.3 peft==0.13.2 accelerate==1.1.1 einops
+      - if: matrix.check == 'test'
+        run: python -m pytest -q
+      - if: matrix.check == 'configs'
+        run: |
+          python -m training.stages
+          python -m training.validate_configs

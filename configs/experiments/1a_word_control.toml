@@ -1,0 +1,12 @@
+# Apply AFTER the Nayana pilot or full overlay for a matched word-only training control.
+name = "stage1a_word_control"
+
+[train]
+output_dir = "outputs/runs/stage1a_word_control"
+
+[data]
+sources = [{ name = "mozhi_hi", task = "crop_ocr", path = "outputs/data/crops/mozhi_hi", share = 1.0 }]
+
+[smoke]
+path = "outputs/data/crops/mozhi_hi"
+image = { base_size = 1024, image_size = 768, crop_mode = false }

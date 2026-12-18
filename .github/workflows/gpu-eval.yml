@@ -1,0 +1,67 @@
+# Enable GPU_CI_ENABLED only in a private repository with a protected main branch.
+# Use an isolated ephemeral runner registered with the gpu label and a reviewed gpu environment.
+# Provision the training venv and OCR_DATA_ROOT outside the checkout. Never run PR code here.
+name: Manual GPU
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [smoke, dev_fast]
+        required: true
+      config_path:
+        default: configs/stage1/1b_handwritten.toml
+        required: true
+      hardware_overlay:
+        default: configs/hardware/a6000_48gb.toml
+        required: true
+      checkpoint_path:
+        required: false
+permissions:
+  contents: read
+jobs:
+  gpu:
+    if: github.event.repository.private && github.ref == 'refs/heads/main' && vars.GPU_CI_ENABLED == 'true'
+    runs-on: [self-hosted, linux, gpu]
+    environment: gpu
+    timeout-minutes: 60
+    env:
+      MODE: ${{ inputs.mode }}
+      CONFIG: ${{ inputs.config_path }}
+      PROFILE: ${{ inputs.hardware_overlay }}
+      CHECKPOINT: ${{ inputs.checkpoint_path }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          test -n "$OCR_DATA_ROOT"
+          if [ "$MODE" = smoke ]; then
+            torchrun --nproc_per_node=1 -m training --config "$CONFIG" --override "$PROFILE" --smoke
+          else
+            test -n "$CHECKPOINT"
+            torchrun --nproc_per_node=1 -m evaluation --config configs/eval/suites/dev_fast_v1.toml --override "$PROFILE" --checkpoint start --checkpoint "$CHECKPOINT" --fail-on-gate
+          fi
+      - if: always()
+        shell: python
+        run: |
+          import os, json, pathlib, tomllib
+          root = pathlib.Path(os.environ["OCR_DATA_ROOT"])
+          if os.environ["MODE"] == "smoke":
+              with open(os.environ["CONFIG"], "rb") as f:
+                  path = root / tomllib.load(f)["train"]["output_dir"] / "smoke.json"
+              data = {k:v["pass"] for k,v in json.loads(path.read_text()).items()}
+          else:
+              path = root / "report/dev_fast_v1/report_dev.json"
+              data = {"gates":json.loads(path.read_text())["gates"]}
+          pathlib.Path(path.name).write_text(json.dumps(data))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print("### GPU checks", json.dumps(data), sep=chr(10), file=f)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aggregate-checks
+          path: |
+            smoke.json
+            report_dev.json

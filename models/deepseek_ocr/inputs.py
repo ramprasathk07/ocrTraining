@@ -53,10 +53,19 @@ class EncodedImage:
     num_tokens: int  # image-token positions this image occupies in the sequence
 
 
-def load_image(path: Path) -> Image.Image:
+def load_image(path: Path, text_boxes: tuple[tuple[int, int, int, int], ...] = ()) -> Image.Image:
     """Open as RGB with EXIF rotation applied, as the model's `load_image` does."""
     with Image.open(path) as image:
-        return ImageOps.exif_transpose(image).convert("RGB")
+        rgb = ImageOps.exif_transpose(image).convert("RGB")
+    if not text_boxes:
+        return rgb
+    # Preserve page geometry, hiding English remnants, headers and other unlabeled content.
+    canvas = Image.new("RGB", rgb.size, "white")
+    for x0, y0, x1, y1 in text_boxes:
+        if not (0 <= x0 < x1 <= rgb.width and 0 <= y0 < y1 <= rgb.height):
+            raise ValueError(f"Region outside {path}")
+        canvas.paste(rgb.crop((x0, y0, x1, y1)), (x0, y0))
+    return canvas
 
 
 def to_tensor(image: Image.Image) -> torch.Tensor:
@@ -83,11 +92,8 @@ def _closest_aspect_ratio(
     return best
 
 
-def _tile(
-    image: Image.Image, min_num: int = 2, max_num: int = 6
-) -> tuple[list[Image.Image], tuple[int, int]]:
-    """Resize to a grid of 768px tiles closest to the image's aspect ratio (dynamic_preprocess)."""
-    width, height = image.size
+def _tile_grid(size: tuple[int, int], min_num: int = 2, max_num: int = 6) -> tuple[int, int]:
+    width, height = size
     ratios = sorted(
         {
             (i, j)
@@ -98,7 +104,21 @@ def _tile(
         },
         key=lambda r: r[0] * r[1],
     )
-    across, down = _closest_aspect_ratio(width / height, ratios, width, height)
+    return _closest_aspect_ratio(width / height, ratios, width, height)
+
+
+def image_token_count(size: tuple[int, int], cfg: ImageConfig) -> int:
+    if not cfg.crop_mode:
+        return _queries(cfg.image_size) ** 2 + 1
+    tiles = math.prod(_tile_grid(size)) if max(size) > TILE_SIZE else 0
+    return _queries(cfg.base_size) ** 2 + 1 + _queries(cfg.image_size) ** 2 * tiles
+
+
+def _tile(
+    image: Image.Image, min_num: int = 2, max_num: int = 6
+) -> tuple[list[Image.Image], tuple[int, int]]:
+    """Resize to a grid of 768px tiles closest to the image's aspect ratio."""
+    across, down = _tile_grid(image.size, min_num, max_num)
     resized = image.resize((TILE_SIZE * across, TILE_SIZE * down))
     tiles = [
         resized.crop((x * TILE_SIZE, y * TILE_SIZE, (x + 1) * TILE_SIZE, (y + 1) * TILE_SIZE))
@@ -112,21 +132,17 @@ def encode_image(image: Image.Image, cfg: ImageConfig) -> EncodedImage:
     """Pixels and token count for one image, following infer() branch by branch."""
     tiles: list[Image.Image] = []
     grid = (1, 1)
+    num_tokens = image_token_count(image.size, cfg)
     if cfg.crop_mode:
         if image.size[0] > TILE_SIZE or image.size[1] > TILE_SIZE:
             tiles, grid = _tile(image)
         global_view = ImageOps.pad(image, (cfg.base_size, cfg.base_size), color=PAD_RGB)
-        num_tokens = _queries(cfg.base_size) ** 2 + 1  # global view + view separator
-        if tiles:
-            q = _queries(cfg.image_size)
-            num_tokens += (q * grid[0]) * (q * grid[1])
     else:
         if cfg.image_size <= TILE_SIZE:
             image = image.resize(
                 (cfg.image_size, cfg.image_size)
             )  # the model stretches small modes
         global_view = ImageOps.pad(image, (cfg.image_size, cfg.image_size), color=PAD_RGB)
-        num_tokens = _queries(cfg.image_size) ** 2 + 1
 
     patches = (
         torch.stack([to_tensor(t) for t in tiles])

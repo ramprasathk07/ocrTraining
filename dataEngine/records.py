@@ -12,7 +12,7 @@ from pathlib import Path
 
 SPLITS = ("train", "dev", "test")
 SCRIPTS = ("printed", "handwritten", "mixed", "unknown")
-LEVELS = ("word", "line", "region")
+LEVELS = ("word", "line", "region", "page")
 PAGE_LEVEL = "page"  # level of every PageRecord, for curricula that mix crops and pages
 
 
@@ -76,6 +76,9 @@ class CropRecord:
     level: str
     source: str
     split: str
+    text_boxes: tuple[
+        tuple[int, int, int, int], ...
+    ] = ()  # visible regions for partial page labels
 
     def __post_init__(self) -> None:
         if self.split not in SPLITS:
@@ -102,7 +105,13 @@ def page_from_dict(data: dict) -> PageRecord:
 
 
 def crop_from_dict(data: dict) -> CropRecord:
-    return CropRecord(**{**data, "langs": tuple(data["langs"])})
+    return CropRecord(
+        **{
+            **data,
+            "langs": tuple(data["langs"]),
+            "text_boxes": tuple(tuple(box) for box in data.get("text_boxes", ())),
+        }
+    )
 
 
 def relative_path(target: Path, start: Path) -> str:
@@ -119,7 +128,10 @@ def write_jsonl(path: Path, records: Iterable[PageRecord | CropRecord]) -> int:
     count = 0
     with path.open("w", encoding="utf-8") as f:
         for record in records:
-            f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")
+            row = asdict(record)
+            if isinstance(record, CropRecord) and not record.text_boxes:
+                row.pop("text_boxes")
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
             count += 1
     return count
 

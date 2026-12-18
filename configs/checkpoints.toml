@@ -183,3 +183,8 @@ Triton on this Windows PC; tested by Baidu on transformers 4.52.1, run here on 4
 [runs.checkpoint_notes]
 6000 = "Lowest dev loss (0.2665)."
 6250 = "Last step; same adapter as ckpt_mi300x/stage1m_final. Golden review: outputs/mi300x-golden-6250ckpt."
+
+# W&B artifact digests for adapters saved before lineage.json.
+[legacy_parents]
+"outputs/runs/stage1a_printed/checkpoint-2500/merged" = ["deepseek-ai/DeepSeek-OCR-2", "9CLO3PuE8+xke6dwSU1pjQ=="]
+"outputs/runs/stage1b_handwritten/checkpoint-2000/merged" = ["outputs/runs/stage1a_printed/checkpoint-2500/merged", "nzljRO+OuBB8Cbu1d28VZA=="]

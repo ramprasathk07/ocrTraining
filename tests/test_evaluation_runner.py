@@ -136,7 +136,9 @@ def test_whole_pipeline_with_a_stub_model(golden_test_set, monkeypatch):
         return item["target"], True  # page targets are the serialized ground truth
 
     monkeypatch.setattr(runner, "generate_text", perfect)
-    runner.main(["--config", str(config), "--split", "test", "--checkpoint", "start"])
+    runner.main(
+        ["--config", str(config), "--split", "test", "--allow-test-split", "--checkpoint", "start"]
+    )
 
     summary = json.loads((tmp / "report" / "report_test.json").read_text(encoding="utf-8"))
     pages = summary["scores"][0]["source=golden_pages"]
@@ -150,4 +152,6 @@ def test_whole_pipeline_with_a_stub_model(golden_test_set, monkeypatch):
         raise AssertionError("cached predictions should be reused")
 
     monkeypatch.setattr(runner, "generate_text", fail)
-    runner.main(["--config", str(config), "--split", "test", "--checkpoint", "start"])
+    runner.main(
+        ["--config", str(config), "--split", "test", "--allow-test-split", "--checkpoint", "start"]
+    )

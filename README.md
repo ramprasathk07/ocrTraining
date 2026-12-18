@@ -4,6 +4,7 @@
 
 **Hindi + English document OCR on DeepSeek-OCR 2: printed and handwritten text, grounded layout blocks, English translation**
 
+[![CI](https://github.com/ramprasathk07/ocrTraining/actions/workflows/ci.yml/badge.svg)](https://github.com/ramprasathk07/ocrTraining/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)](pyproject.toml)
 [![Base model](https://img.shields.io/badge/base-DeepSeek--OCR%202%20%283B%20MoE%29-4d6bfe)](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2)
 [![Fine-tuning](https://img.shields.io/badge/fine--tuning-LoRA%20%28PEFT%29-f47230)](training/README.md)
@@ -14,6 +15,10 @@
 [Results](#results) · [Recipe](#training-recipe) · [Roadmap](#roadmap) · [Quickstart](#quickstart) · [Evaluation](#evaluation) · [Docs](#documentation) · [Reports](#training-reports)
 
 </div>
+
+**Stage 1A** · printed Hindi + English word and full-page pilot · [Training and release workflow](WORKFLOW.md) (dataset inventory and pilot notes live in the local, git-ignored `data_src/`)
+
+The pilot uses [NayanaOCR Corpus 2025](https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025) by Cognitive Lab (Kolavi et al., 2025), CC BY-NC 4.0 with supplemental terms. The existing Hindi adapter predates this experiment.
 
 ## News
 
@@ -219,7 +224,7 @@ export OCR_DATA_ROOT=/data/sknigam/ocrTraining
     test ! -e "$dir"
   done
 )
-python -m scripts.evaluate_wandb_latest --check-data
+python -m scripts.evaluate_wandb_latest --check-data --allow-test-split
 ```
 
 For new SSH sessions also save the setting in `.env`. If you use W&B training logs,
@@ -312,7 +317,7 @@ Checkpoints every 250 steps (~19 in all, ~130 MB each, all kept and uploaded to 
 python -m dataEngine --config configs/data/test_data.toml golden
 python -m dataEngine --config configs/data/test_data.toml split
 python -m dataEngine --config configs/data/test_data.toml --workers 8 crops --source golden_regions
-torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --checkpoint start
+torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --allow-test-split --checkpoint start
 ```
 
 The test data is the golden test pages plus the Mozhi and IIIT-HW test splits. Flags, metric definitions, output paths and caching: [evaluation/README.md](evaluation/README.md).

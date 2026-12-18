@@ -4,7 +4,7 @@ Scores one or more checkpoints on fixed, seeded samples, compares each with the 
 
 ```bash
 # Baseline on the curated test data (convert it first: configs/data/test_data.toml)
-torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --checkpoint start
+torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --allow-test-split --checkpoint start
 
 # Before vs after a stage
 torchrun --nproc_per_node=N -m evaluation --config configs/stage1/1a_printed.toml \

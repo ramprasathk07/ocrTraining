@@ -1,5 +1,5 @@
 # Check a checkpoint on the test data before (and after) training. Convert first: configs/data/test_data.toml
-#   torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --checkpoint start
+#   torchrun --nproc_per_node=N -m evaluation --config configs/eval/test_data.toml --split test --allow-test-split --checkpoint start
 #   ... --checkpoint start --checkpoint outputs/runs/stage1a_printed/merged     # before vs after
 
 name = "eval_test_data"

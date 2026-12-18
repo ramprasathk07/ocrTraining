@@ -73,6 +73,10 @@ def convert(source: dict, out_dir: Path, workers: int) -> int:
         label_path = root / label_file
         base = label_path.parent
         rows = read_label_file(label_path, source["separator"])
+        # Filter after numbering to preserve IDs and all evaluation splits.
+        if split == "train" and source.get("exclude_train_images"):
+            excluded = set(source["exclude_train_images"])
+            rows = [row for row in rows if Path(row[1]).name not in excluded]
         bad = invalid_rows(base, rows, workers)
         problems += [{"split": split, "line": n, "problem": p} for n, p in sorted(bad.items())]
         records += [

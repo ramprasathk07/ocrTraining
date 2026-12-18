@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from tracking import load_env
@@ -38,7 +39,10 @@ def populate(client, bundle, experiment, partial=False):
             max_results=1,
         ):
             continue
-        name = f"{row['run_name']} / {row.get('step') or row['artifact']}"
+        reference = row["run"] == "reference"
+        name = row["run_name"]
+        if not reference:
+            name = f"{row['run'].split('/')[-1]} / {row.get('step') or row['artifact']}"
         tags = {
             "bundle_key": uid,
             "wandb_run": row["run"],
@@ -52,7 +56,15 @@ def populate(client, bundle, experiment, partial=False):
         params["base"] = row["model"]["name_or_path"]
         run_id = new_run(client, eid, name, tags, params, [])
         try:
-            model_id = new_model(client, eid, name, run_id, tags, params)
+            model_id = new_model(
+                client,
+                eid,
+                name,
+                run_id,
+                tags,
+                params,
+                model_type="Base model" if reference else "LoRA adapter",
+            )
             metrics = []
             for suite, scores in row["scores"].items():
                 profile = bundle["datasets"][suite]
@@ -71,6 +83,9 @@ def populate(client, bundle, experiment, partial=False):
 
 
 def main():
+    # MLflow prints emoji before it marks HTTP runs finished, even on legacy Windows consoles.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--experiment", default="wandb-top5-eval")

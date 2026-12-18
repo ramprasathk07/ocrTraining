@@ -218,13 +218,14 @@ def test_worker_scores_and_caches(tmp_path, monkeypatch, external):
     folder = tmp_path / "outputs/wandb_checkpoints/adapter"
     folder.mkdir(parents=True)
     (folder / "adapter_config.json").write_text("{}")
+    (tmp_path / "sample.png").write_bytes(b"sample")
     item = dict(
         id="1",
         source="sample",
         target="abc",
         langs=["en"],
         script="printed",
-        image="sample.png",
+        image=str(tmp_path / "sample.png"),
         prompt="read",
         task="crop_ocr",
         max_new_tokens=10,

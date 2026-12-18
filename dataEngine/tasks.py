@@ -23,11 +23,19 @@ class TaskSample:
     prompt: str
     target: str
     image: Path
+    text_boxes: tuple[tuple[int, int, int, int], ...] = ()
 
 
 def crop_ocr(record: CropRecord, root: Path) -> TaskSample:
     """Crop image → its exact text (Stage 1)."""
-    return TaskSample(prompt=FREE_OCR_PROMPT, target=record.text, image=root / record.image)
+    if record.source.startswith("nayana_") and not record.text_boxes:
+        raise ValueError("NayanaOCR records lack region boxes. Reconvert the Parquet shards.")
+    return TaskSample(
+        prompt=FREE_OCR_PROMPT,
+        target=record.text,
+        image=root / record.image,
+        text_boxes=record.text_boxes,
+    )
 
 
 def page_blocks(record: PageRecord) -> list[IRBlock]:

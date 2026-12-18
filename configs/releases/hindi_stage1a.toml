@@ -1,0 +1,10 @@
+repo_id = "Ramkan7/DeepSeek-OCR-2-Hindi"
+release_dir = "hf-release-hindi"
+base_model = "deepseek-ai/DeepSeek-OCR-2"
+base_revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
+gated = false
+stage = "1A"
+privacy_tier = "public"
+legacy_release = true   # predates lineage.json; identity is the pinned adapter_sha256
+adapter_sha256 = "70de7d8eba20e46dc501219c5e5ca24c786f51aa0dbba4f4fcf1b61a9c9e42da"
+required_files = ["README.md", "SHA256SUMS.txt", "adapter_config.json", "adapter_model.safetensors", "evaluation-cer.png", "evaluation-metrics.json", "training-loss.png"]

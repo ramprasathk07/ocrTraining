@@ -1,5 +1,15 @@
 # Generated data, checkpoints, predictions
 outputs/
+ckpt_mi300x/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.db
+.env.*
+!.env.example
+.claude/*
 
 # Evaluation reports: before/after comparisons quote private document text.
 # report/prompts/ (prompt versions, history, leaderboard: no document text) is tracked.
@@ -42,5 +52,7 @@ wandb/
 
 # design docs and plans: local only (2026-11-29)
 docs/
+# dataset inventory and review notes: local only (2026-12-18)
+data_src/
 hf-release-hindi/
 hf-release-multilingual/

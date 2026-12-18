@@ -16,6 +16,7 @@ def generate_text(
     cfg: ImageConfig,
     max_new_tokens: int,
     no_repeat_ngram_size: int,
+    text_boxes=(),
 ) -> tuple[str, bool]:
     """(text, finished): the output for `prompt` + `image`, and whether it ended on EOS.
 
@@ -24,7 +25,7 @@ def generate_text(
     """
     # shortcut: one sample per call (no left-padded batching); batch it if evaluation is too slow.
     device = next(model.parameters()).device
-    encoded = encode_sample(prompt, None, load_image(image), tokenizer, cfg)
+    encoded = encode_sample(prompt, None, load_image(image, text_boxes), tokenizer, cfg)
     input_ids = encoded["input_ids"].unsqueeze(0).to(device)
     with torch.autocast(device.type, dtype=torch.bfloat16):
         output = model.generate(

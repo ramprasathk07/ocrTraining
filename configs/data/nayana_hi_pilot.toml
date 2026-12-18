@@ -1,0 +1,17 @@
+# Cognitive Lab, NayanaOCR Corpus 2025, Hindi. See data_src/STAGE_1A.md.
+[[sources]]
+name = "nayana_hi"
+converter = "nayana"
+lang = "hi"
+root = "downloads/nayana_hi_2025"
+shards = 1
+out_dir = "outputs/data/crops/nayana_hi_pilot"
+dev_percent = 50   # half the documents held out for evaluation (decided 2026-12-18)
+
+[[downloads]]
+name = "nayana_hi"
+dest = "downloads/nayana_hi_2025"
+licence = "CC BY-NC 4.0 with supplemental terms, Cognitive Lab, Kolavi et al. (2025)"
+archives = [
+    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/hi/train-00000-of-00082.parquet", sha256 = "fc4c7977aa67244f9d4d396e167e7a7c7342467ac1d0d7cd4e48f586eff5a83f" },
+]

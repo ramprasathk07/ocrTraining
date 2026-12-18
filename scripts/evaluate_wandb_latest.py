@@ -17,10 +17,8 @@ from tracking.shortlist import INDEX, WEIGHTS, candidates, file_digest, select
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path("outputs/wandb_checkpoints")
 BASE = "deepseek-ai/DeepSeek-OCR-2"
-PRINTED = "outputs/runs/stage1a_printed/checkpoint-2500/merged"
-HAND = "outputs/runs/stage1b_handwritten/checkpoint-2000/merged"
-# Verified parent adapters, independent of W&B project names and version numbers.
-PARENTS = {PRINTED: (BASE, "9CLO3PuE8+xke6dwSU1pjQ=="), HAND: (PRINTED, "nzljRO+OuBB8Cbu1d28VZA==")}
+LEGACY = tomllib.loads((ROOT / "configs/checkpoints.toml").read_text("utf8"))["legacy_parents"]
+PRINTED = next(name for name, (parent, _) in LEGACY.items() if parent == BASE)
 MODEL = tomllib.loads((ROOT / PUBLIC).read_text("utf8"))["model"] | {"name_or_path": BASE}
 
 
@@ -52,7 +50,10 @@ def runs(api, args):
 def download(artifact):
     folder = storage_path(CACHE) / key(artifact.qualified_name)
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("adapter_config.json", WEIGHTS):
+    files = ["adapter_config.json", WEIGHTS]
+    if "lineage.json" in artifact.manifest.entries:
+        files.append("lineage.json")
+    for name in files:
         entry = artifact.get_entry(name)
         path = folder / name
         if not path.exists() or file_digest(path) != entry.digest:
@@ -65,14 +66,18 @@ def download(artifact):
 def ensure_base(name, available):
     if name == BASE:
         return
-    if name not in PARENTS and name != "outputs/runs/stage1b_handwritten/merged":
+    if name not in LEGACY and (
+        not name.startswith("outputs/runs/")
+        or not name.endswith("/merged")
+        or ".." in Path(name).parts
+    ):
         raise ValueError(f"Unsupported adapter base: {name}")
     target = storage_path(name)
     if (target / "config.json").is_file() and any(target.glob("*.safetensors")):
         return
-    if name not in PARENTS or PARENTS[name][1] not in available:
+    if name not in LEGACY or LEGACY[name][1] not in available:
         raise FileNotFoundError(f"Copy the exact merged model to {target}; parent absent from scan")
-    parent, digest = PARENTS[name]
+    parent, digest = LEGACY[name]
     ensure_base(parent, available)
     folder = download(available[digest])
     from models.deepseek_ocr.loader import ModelConfig, load_model, load_tokenizer
@@ -309,7 +314,12 @@ def main():
         action="store_true",
         help="List selections without downloading weights or evaluating",
     )
+    parser.add_argument("--allow-test-split", action="store_true")
     args = parser.parse_args()
+    if not args.plan and not args.allow_test_split:
+        parser.error(
+            "This shortlist uses locked test data. Pass --allow-test-split for milestones."
+        )
     args.output = storage_path(args.output)
     if storage_root():
         print(f"Storage directory {storage_root()}, bundle {args.output}", flush=True)

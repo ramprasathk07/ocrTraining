@@ -86,6 +86,23 @@ def _compare_forwards(model, batch: dict, cfg: RunConfig) -> dict:
     }
 
 
+def longest_samples(records, task, root, tokenizer, image_cfg, count):
+    from heapq import nlargest
+
+    from PIL import Image
+
+    from models.deepseek_ocr.inputs import image_token_count
+
+    def cost(sample):
+        tokens = len(tokenizer.encode(sample.target, add_special_tokens=False))
+        if image_cfg.crop_mode:
+            with Image.open(sample.image) as image:
+                tokens += image_token_count(image.size, image_cfg)
+        return tokens
+
+    return nlargest(count, (task(r, root) for r in records), key=cost)
+
+
 def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
     """`model` is the LoRA-wrapped model from training.__main__ (not yet on a device)."""
     root, task = cfg.smoke.image_root, get_task(cfg.smoke.task)
@@ -93,9 +110,15 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
     records = read_split(task, cfg.smoke.path, "train", cfg.smoke.splits)
     if not records:
         raise FileNotFoundError(f"smoke source has no train records at {cfg.smoke.path}")
+    if any(r.level == "page" for r in records):
+        from training.data import drop_long_targets
+
+        records, _ = drop_long_targets(records, cfg.smoke, tokenizer, cfg.data.max_target_tokens)
+        if not records:
+            raise ValueError("No smoke pages within target budget")
     samples = [task(r, root) for r in records[: cfg.smoke.samples]]
     encoded = [
-        encode_sample(s.prompt, s.target, load_image(s.image), tokenizer, image_cfg)
+        encode_sample(s.prompt, s.target, load_image(s.image, s.text_boxes), tokenizer, image_cfg)
         for s in samples
     ]
     checks: dict[str, dict] = {}
@@ -121,7 +144,7 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
     )
     checks["S4_label_mask"] = {
         "pass": decoded == samples[0].target + tokenizer.eos_token,
-        "decoded": decoded[:200],
+        "decoded_length": len(decoded),
     }
 
     model.to(device)
@@ -169,10 +192,13 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
         before = model(**batch).loss.item()
     with tempfile.TemporaryDirectory() as folder:
         model.save_pretrained(folder)
+        # A second bf16 model alongside the first would exceed a 12 GB GPU.
+        model.cpu()
         reloaded = load_model(cfg.model, adapter=Path(folder)).to(device).eval()
         with torch.no_grad():
             after = reloaded(**batch).loss.item()
     del reloaded
+    model.to(device)
     checks["S8_save_reload"] = {
         "pass": abs(before - after) < 1e-2,
         "before": before,
@@ -180,14 +206,17 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
     }
 
     # S9: speed and peak memory on the longest samples at the configured micro-batch.
-    longest = sorted(records, key=lambda r: len(task(r, root).target), reverse=True)[
-        : cfg.train.per_device_batch_size
-    ]
-    long_samples = [task(r, root) for r in longest]
+    # Rank by actual sequence length, including page tiles. Character count alone
+    # misses long tokenizations and the memory cost of multi-tile pages.
+    long_samples = longest_samples(
+        records, task, root, tokenizer, image_cfg, cfg.train.per_device_batch_size
+    )
     long_batch = _to_device(
         collate(
             [
-                encode_sample(s.prompt, s.target, load_image(s.image), tokenizer, image_cfg)
+                encode_sample(
+                    s.prompt, s.target, load_image(s.image, s.text_boxes), tokenizer, image_cfg
+                )
                 for s in long_samples
             ],
             tokenizer.pad_token_id,

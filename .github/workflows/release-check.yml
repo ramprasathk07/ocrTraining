@@ -1,0 +1,26 @@
+name: Release check
+on:
+  push:
+    tags: ['v*', 'model/*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: python
+        run: |
+          import os, re, tomllib, pathlib
+          tag = os.environ['GITHUB_REF_NAME']
+          if tag.startswith('v'):
+              with open('pyproject.toml','rb') as f:
+                  assert tag == 'v' + tomllib.load(f)['project']['version']
+          else:
+              match = re.fullmatch(r'model/([a-zA-Z0-9_-]+)-v[0-9]+', tag)
+              assert match and pathlib.Path('configs/releases', match[1]+'.toml').is_file()

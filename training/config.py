@@ -8,6 +8,7 @@ What a run trains is defined by:
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -140,13 +141,37 @@ def _paths(table: dict, *keys: str) -> dict:
     return out
 
 
-def load_config(path: Path) -> RunConfig:
-    raw = read_config(path)
+def load_config(path: Path, overrides: Sequence[Path] = (), run_id: str | None = None) -> RunConfig:
+    raw = read_config(path, overrides)
+    unknown = set(raw) - {
+        "stage",
+        "train",
+        "model",
+        "image",
+        "smoke",
+        "lora",
+        "data",
+        "name",
+        "eval",
+    }
+    if unknown:
+        raise ValueError(f"Unknown config keys: {sorted(unknown)}")
+    if run_id is not None:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id) or run_id.endswith("."):
+            raise ValueError("Invalid run ID")
+        raw["name"] = run_id
+        raw["train"]["output_dir"] = Path(raw["train"]["output_dir"]).with_name(run_id).as_posix()
+    if "eval" in raw:
+        from training.validation import validate_eval
+
+        validate_eval(raw)
     data = dict(raw["data"])
     sources = tuple(
         SourceConfig(**_paths(s, "path", "root", "splits")) for s in data.pop("sources")
     )
-    phases = tuple(PhaseConfig(p["fraction"], tuple(p["levels"])) for p in data.pop("phases", []))
+    phases = tuple(
+        PhaseConfig(**(p | {"levels": tuple(p["levels"])})) for p in data.pop("phases", [])
+    )
     lora = dict(raw["lora"])
     groups = tuple(LoraGroup(**g) for g in lora.pop("groups", []))
     cfg = RunConfig(
@@ -176,6 +201,8 @@ def load_config(path: Path) -> RunConfig:
 
 def grad_accum_steps(global_batch_size: int, per_device_batch_size: int, world_size: int) -> int:
     """Accumulation that keeps the global batch fixed for any GPU count."""
+    if min(global_batch_size, per_device_batch_size, world_size) < 1:
+        raise ValueError("Invalid batch size")
     per_step = per_device_batch_size * world_size
     if global_batch_size % per_step:
         raise ValueError(

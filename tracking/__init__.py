@@ -98,13 +98,15 @@ def log_eval(
         }
         values = flatten(checkpoint_scores) | gate_metrics(gates_of[i])
         name = f"eval {raw['name']} {split} {label}"
-        if "wandb" in trackers:
-            _log_wandb(name, raw["name"], params, values, report_json)
+        if "wandb" in trackers and (
+            url := _log_wandb(name, raw["name"], params, values, report_json)
+        ):
+            params["wandb_run_url"] = url
         if "mlflow" in trackers:
             _log_mlflow(name, params, values, report_json)
 
 
-def _log_wandb(name: str, group: str, params: dict, values: dict, report_json: Path) -> None:
+def _log_wandb(name: str, group: str, params: dict, values: dict, report_json: Path) -> str | None:
     import wandb
 
     run = wandb.init(
@@ -119,7 +121,9 @@ def _log_wandb(name: str, group: str, params: dict, values: dict, report_json: P
     report = wandb.Artifact(f"eval-report-{group}-{params['split']}", type="eval-report")
     report.add_file(str(report_json))  # a copy: later evals rewrite the file
     run.log_artifact(report)
+    url = getattr(run, "url", None)
     run.finish()
+    return url
 
 
 def _log_mlflow(name: str, params: dict, values: dict, report_json: Path) -> None:
@@ -128,6 +132,8 @@ def _log_mlflow(name: str, params: dict, values: dict, report_json: Path) -> Non
     if experiment := os.environ.get("MLFLOW_EXPERIMENT_NAME"):
         mlflow.set_experiment(experiment)
     tags = {"config": params["config"], "stage": params["stage"], "kind": "eval"}
+    if "wandb_run_url" in params:
+        tags["wandb_run_url"] = params["wandb_run_url"]
     with mlflow.start_run(run_name=name, tags=tags):
         mlflow.log_params(params)
         mlflow.log_metrics(values)

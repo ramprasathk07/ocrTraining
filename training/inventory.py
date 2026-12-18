@@ -60,7 +60,19 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(prog="python -m training.inventory")
     parser.add_argument("--config", type=Path, required=True)
-    cfg = load_config(parser.parse_args().config)
+    parser.add_argument("--override", action="append", type=Path, default=[])
+    args = parser.parse_args()
+    cfg = load_config(args.config, args.override)
+    from training.config import grad_accum_steps
+
+    print(
+        "micro batch",
+        cfg.train.per_device_batch_size,
+        "global",
+        cfg.train.global_batch_size,
+        "accumulation (1 GPU)",
+        grad_accum_steps(cfg.train.global_batch_size, cfg.train.per_device_batch_size, 1),
+    )
     config = AutoConfig.from_pretrained(
         cfg.model.name_or_path, revision=cfg.model.revision, trust_remote_code=True
     )

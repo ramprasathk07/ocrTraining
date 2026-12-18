@@ -250,3 +250,50 @@ def markdown_report(
                     f"  - after: {_short(c['after'])}",
                 ]
     return "\n".join(lines) + "\n"
+
+
+def bootstrap_cer(predictions, rounds, seed):
+    """Percentile intervals for corpus CER, clustered by writer when available."""
+    import numpy as np
+    from rapidfuzz.distance import Levenshtein
+
+    groups = defaultdict(dict)
+    for idx, item in enumerate(predictions):
+        if item["task"] == PAGE_TASK:
+            page = score_page(item["blocks"], item["prediction"], item["finished"])
+            ref, hyp = page["reference"], page["hypothesis"]
+        else:
+            ref, hyp = item["target"], item["prediction"]
+        unit = item.get("writer_group", idx)
+        counts = groups[item["source"]].setdefault(unit, [0, 0])
+        counts[0] += Levenshtein.distance(ref, hyp)
+        counts[1] += len(ref)
+    rng = np.random.default_rng(seed)
+    intervals = {}
+    for source, units in sorted(groups.items()):
+        values = np.array(list(units.values()))
+        rates = []
+        for _ in range(rounds):
+            edits, total = values[rng.integers(len(values), size=len(values))].sum(axis=0)
+            if total:
+                rates.append(edits / total)
+        if rates:
+            intervals[source] = {
+                "units": len(values),
+                "unit": "writer" if all(isinstance(k, str) for k in units) else "item",
+                "ci95": np.quantile(rates, [0.025, 0.975]).tolist(),
+            }
+    return intervals
+
+
+def canaries(scores, names):
+    result = {}
+    for source in names:
+        rates = [row.get("source=" + source, {}).get("cer") for row in scores]
+        result[source] = {
+            "cer": rates,
+            "delta": [
+                v - rates[0] if v is not None and rates[0] is not None else None for v in rates[1:]
+            ],
+        }
+    return result

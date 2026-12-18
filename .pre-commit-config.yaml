@@ -1,0 +1,19 @@
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: Ruff
+        entry: ruff check
+        language: system
+        types: [python]
+      - id: format
+        name: Ruff format
+        entry: ruff format --check
+        language: system
+        types: [python]
+      - id: privacy
+        name: Check staged content
+        entry: python -m scripts.ci_guard
+        language: system
+        pass_filenames: false
+        always_run: true

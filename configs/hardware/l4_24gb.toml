@@ -1,0 +1,6 @@
+[model]
+attn_implementation = "flash_attention_2"
+
+[train]
+per_device_batch_size = 2
+gradient_checkpointing = true

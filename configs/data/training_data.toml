@@ -32,6 +32,18 @@ out_dir = "outputs/data/crops/golden_regions"
 name = "mozhi_hi"
 converter = "labelled_folder"
 root = "downloads/mozhi_hi"
+# Exact decoded RGB matches to official dev/test images. Keep original row numbers.
+exclude_train_images = [
+    "0014-0056_5_16_2.jpg",
+    "0036-0051_3_3_3.jpg",
+    "0036-0051_6_14_6.jpg",
+    "0036-0127_4_8_6.jpg",
+    "0036-0130_1_1_1.jpg",
+    "0060-0050_4_18_4.jpg",
+    "0060-0074_4_18_1.jpg",
+    "0141-0027_2_3_16.jpeg",
+    "0141-0027_2_3_5.jpeg",
+]
 label_files = { train = "train/train_gt.txt", dev = "val/val_gt.txt", test = "test/test_gt.txt" }
 separator = "\t"
 langs = ["hi"]

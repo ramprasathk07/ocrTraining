@@ -1,4 +1,5 @@
-# Stage 1A — printed Hindi (docs/stages/stage-1-script-adaptation.md)
+# Stage 1A — printed Hindi + English only; no handwriting in training (docs/stages/stage-1-script-adaptation.md)
+# Hindi + English full pages: add --override configs/experiments/1a_nayana_full.toml (data_src/STAGE_1A.md)
 #   python -m training.inventory --config configs/stage1/1a_printed.toml        # check LoRA targets
 #   torchrun --nproc_per_node=1 -m training   --config configs/stage1/1a_printed.toml --smoke
 #   torchrun --nproc_per_node=N -m training   --config configs/stage1/1a_printed.toml
@@ -71,8 +72,8 @@ path = "outputs/data/crops/mozhi_hi"
 share = 1.0
 task = "crop_ocr"
 
-[smoke]   # golden crops exist before any public download
-path = "outputs/data/crops/golden_regions"
+[smoke]   # Exercise the actual public training distribution.
+path = "outputs/data/crops/mozhi_hi"
 task = "crop_ocr"
 samples = 8
 steps = 30
@@ -106,22 +107,29 @@ limit = 2000
 max_new_tokens = 1536
 
 [[eval.sources]]
-name = "dohascript"
-path = "outputs/data/crops/dohascript"
-task = "crop_ocr"
-limit = 2000
-max_new_tokens = 1536
-
-[[eval.sources]]
 name = "iam_lines"
 path = "outputs/data/crops/iam_lines"
 task = "crop_ocr"
 limit = 2000
 max_new_tokens = 1536
 
+[[eval.sources]]   # printed English forgetting canaries (rendered IAM *test* text, never trained)
+name = "en_printed_lines"
+path = "outputs/data/crops/en_printed_lines"
+task = "crop_ocr"
+limit = 100
+max_new_tokens = 512
+
+[[eval.sources]]
+name = "en_printed_paras"
+path = "outputs/data/crops/en_printed_paras"
+task = "crop_ocr"
+limit = 100
+max_new_tokens = 512
+
 # Gates compare each later --checkpoint with the first (here: start = original OCR-2).
 # Proposed values; confirm them against the measured baseline (docs/training-plan.md §9).
-[[eval.gates]]   # printed Hindi line reading
+[[eval.gates]]   # printed Hindi word reading
 group = "source=mozhi_hi"
 metric = "cer"
 max_value = 0.03

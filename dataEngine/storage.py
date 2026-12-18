@@ -2,6 +2,7 @@
 
 import os
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 
 import tracking
@@ -51,10 +52,21 @@ def logical_path(value: str | Path) -> str:
     return str(value)
 
 
-def read_config(path: Path) -> dict:
+def merge_config(base: dict, overlay: dict) -> dict:
+    merged = dict(base)
+    for key, value in overlay.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            value = merge_config(base[key], value)
+        merged[key] = value
+    return merged
+
+
+def read_config(path: Path, overrides: Sequence[Path] = ()) -> dict:
     """Resolve storage paths in TOML, including nested file maps and source arrays."""
     tracking.load_env()
     raw = tomllib.loads(storage_path(path).read_text(encoding="utf-8"))
+    for override in overrides:
+        raw = merge_config(raw, tomllib.loads(storage_path(override).read_text(encoding="utf-8")))
     if storage_root() is None:
         return raw
 
