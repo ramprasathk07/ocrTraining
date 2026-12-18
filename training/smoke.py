@@ -16,7 +16,6 @@ import torch
 
 from dataEngine.tasks import get_task, read_split
 from models.deepseek_ocr.inputs import IGNORE_INDEX, collate, encode_sample, load_image
-from models.deepseek_ocr.loader import load_model
 from models.deepseek_ocr.train_forward import official_moe
 from training.config import RunConfig
 from training.inventory import count_by_component
@@ -192,13 +191,14 @@ def run_smoke(model, tokenizer, cfg: RunConfig, device: torch.device) -> dict:
         before = model(**batch).loss.item()
     with tempfile.TemporaryDirectory() as folder:
         model.save_pretrained(folder)
-        # A second bf16 model alongside the first would exceed a 12 GB GPU.
-        model.cpu()
-        reloaded = load_model(cfg.model, adapter=Path(folder)).to(device).eval()
+        # PEFT's own loader (as PeftModel.from_pretrained) into this model: a second
+        # bf16 base model does not fit a 12 GB GPU, nor 8 GB of free host RAM.
+        model.load_adapter(folder, adapter_name="reloaded")
+        model.set_adapter("reloaded")
         with torch.no_grad():
-            after = reloaded(**batch).loss.item()
-    del reloaded
-    model.to(device)
+            after = model(**batch).loss.item()
+        model.set_adapter("default")
+        model.base_model.delete_adapter("reloaded")
     checks["S8_save_reload"] = {
         "pass": abs(before - after) < 1e-2,
         "before": before,
