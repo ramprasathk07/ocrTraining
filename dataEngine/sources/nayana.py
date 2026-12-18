@@ -25,7 +25,7 @@ def document_split(page_id, dev_percent):
 
 
 def faint(data, boxes):
-    """A labeled box with no pixel darker than 245 shows text too faint to read: target unlearnable."""
+    """True if a labeled box has no pixel darker than 245: text too faint to learn from."""
     with Image.open(io.BytesIO(data)) as image:
         gray = image.convert("L")
         return any(gray.crop(box).getextrema()[0] >= 245 for box in boxes)
