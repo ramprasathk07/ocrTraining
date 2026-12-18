@@ -12,8 +12,13 @@ from PIL import Image
 from dataEngine.records import CropRecord, write_jsonl
 from dataEngine.text import normalize_text
 
-# Region text field and a character the page must contain, per language folder of the corpus.
-LANGS = {"hi": ("translated_text", r"[\u0900-\u097f]"), "en": ("english_text", r"[A-Za-z]")}
+# Per language folder: region text field, a character the page must contain, and whether the
+# field's line breaks are the image's. Hindi pages are re-typeset translations whose breaks come
+# from the English source, so a Hindi region becomes one line (decided 2026-12-18).
+LANGS = {
+    "hi": ("translated_text", r"[\u0900-\u097f]", False),
+    "en": ("english_text", r"[A-Za-z]", True),
+}
 
 
 def document_split(page_id, dev_percent):
@@ -43,7 +48,7 @@ def transcript(regions, width, height, lang):
     # IDs are join keys, not reading order. Never train on partial transcripts.
     if not regions:
         raise ValueError("empty")
-    field, script = LANGS[lang]
+    field, script, keep_lines = LANGS[lang]
     lines = []
     bottom = 0
     for region in sorted(regions, key=lambda r: r["bbox"]["ymin"]):
@@ -58,7 +63,7 @@ def transcript(regions, width, height, lang):
         text = (region.get(field) or "").strip()
         if not text or "\ufffd" in text:
             raise ValueError("missing or invalid target")
-        lines.append(normalize_text(text))
+        lines.append(normalize_text(text if keep_lines else " ".join(text.split())))
     result = "\n".join(lines)
     if not re.search(script, result):
         raise ValueError(f"no {lang} script")

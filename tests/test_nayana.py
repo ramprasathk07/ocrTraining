@@ -23,11 +23,13 @@ def region(y, text):
 def test_page_order_and_split():
     regions = [region(15, "दूसरा"), region(0, "पहला")]
     assert transcript(regions, 32, 32, "hi") == "पहला\nदूसरा"
+    wrapped = [region(0, "पहला\nभाग"), region(15, "दूसरा")]
+    assert transcript(wrapped, 32, 32, "hi") == "पहला भाग\nदूसरा"  # one line per Hindi region
     for bad in [region(10, ""), region(5, "पाठ"), region(28, "पाठ")]:
         with pytest.raises(ValueError):
             transcript([regions[1], bad], 32, 32, "hi")
-    english = [dict(english_text="Title", bbox=dict(xmin=0, xmax=32, ymin=0, ymax=10))]
-    assert transcript(english, 32, 32, "en") == "Title"
+    english = [dict(english_text="Title\nline", bbox=dict(xmin=0, xmax=32, ymin=0, ymax=10))]
+    assert transcript(english, 32, 32, "en") == "Title\nline"  # English breaks match the image
     with pytest.raises(ValueError, match="no en script"):
         transcript([dict(english_text="१२३", bbox=english[0]["bbox"])], 32, 32, "en")
     assert document_split("document_31_page_20", 10) == document_split("document_31_page_0", 10)
