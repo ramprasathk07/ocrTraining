@@ -1,5 +1,5 @@
 # Stage 1A — printed Hindi + English only; no handwriting in training (docs/stages/stage-1-script-adaptation.md)
-# Hindi + English full pages: add --override configs/experiments/1a_nayana_full.toml (data_src/STAGE_1A.md)
+# Final run on every good printed source: scripts/run_stage1a_full.sh (overlay configs/experiments/1a_full.toml)
 #   python -m training.inventory --config configs/stage1/1a_printed.toml        # check LoRA targets
 #   torchrun --nproc_per_node=1 -m training   --config configs/stage1/1a_printed.toml --smoke
 #   torchrun --nproc_per_node=N -m training   --config configs/stage1/1a_printed.toml

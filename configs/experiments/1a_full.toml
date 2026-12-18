@@ -1,0 +1,125 @@
+# Overlay on configs/stage1/1a_printed.toml: final Stage 1A on every good-quality printed source we
+# gathered (decided 2026-12-18). Printed Hindi + English only. Noncommercial research terms
+# (NayanaOCR, Line OCR v4). Hardware overlay sets micro-batch and checkpointing (server: A100 40GB).
+# Data prep, smoke, training and eval in order: scripts/run_stage1a_full.sh
+name = "stage1a_full"
+
+[stage]
+description = "Printed Hindi + English: Mozhi words, Line OCR v4 lines, Nayana pages (free OCR)"
+
+[train]
+output_dir = "outputs/runs/stage1a_full"
+save_steps = 250
+eval_steps = 500
+
+[data]   # 177K x 2 = 354K samples, ~5,530 steps at batch 64; every source ~2 passes, none > 3
+epoch_size = 177000
+num_epochs = 2
+max_target_tokens = 2048
+dev_size = 2000
+num_workers = 4
+
+[[data.phases]]   # epoch 1: words first, then everything
+fraction = 0.25
+levels = ["word"]
+
+[[data.phases]]
+fraction = 0.75
+levels = ["word", "line", "page"]
+
+[[data.sources]]   # 79,753 real printed Hindi words: 2.0 passes
+name = "mozhi_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/mozhi_hi"
+share = 0.45
+
+[[data.sources]]   # 3,312 real book lines (31 px median height): 2.7 passes
+name = "line_ocr_real"
+task = "crop_ocr"
+path = "outputs/data/crops/line_ocr_real"
+share = 0.025
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[data.sources]]   # ~53K synthetic lines and words, 12 font families: 1.8 passes
+name = "line_ocr_synth"
+task = "crop_ocr"
+path = "outputs/data/crops/line_ocr_synth"
+share = 0.275
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[data.sources]]   # ~35K Hindi pages (82 shards, 10% of documents held out): 2.0 passes
+name = "nayana_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_hi_full"
+share = 0.20
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[[data.sources]]   # ~8.6K English pages (20 shards), same documents and split rule: ~2 passes
+name = "nayana_en"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_en_full"
+share = 0.05
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[smoke]   # longest Hindi pages: worst-case memory at the hardware overlay's micro-batch
+path = "outputs/data/crops/nayana_hi_full"
+samples = 1
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[eval]   # first --checkpoint is the "before" (start = original OCR-2)
+split = "dev"
+output_dir = "outputs/runs/stage1a_full/eval"
+report_dir = "report/stage1a_full"
+canaries = ["mozhi_hi"]
+
+[[eval.sources]]
+name = "mozhi_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/mozhi_hi"
+limit = 2000
+max_new_tokens = 128
+
+[[eval.sources]]
+name = "line_ocr_real"
+task = "crop_ocr"
+path = "outputs/data/crops/line_ocr_real"
+limit = 633
+max_new_tokens = 256
+image = { base_size = 1024, image_size = 1024, crop_mode = false }
+
+[[eval.sources]]
+name = "nayana_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_hi_full"
+limit = 500
+max_new_tokens = 3072
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[[eval.sources]]
+name = "nayana_en"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_en_full"
+limit = 250
+max_new_tokens = 3072
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[[eval.gates]]
+group = "source=mozhi_hi"
+metric = "cer"
+max_absolute_change = 0.005
+max_value = 0.03
+
+[[eval.gates]]
+group = "source=line_ocr_real"
+metric = "cer"
+max_relative_change = -0.05
+
+[[eval.gates]]
+group = "source=nayana_hi"
+metric = "cer"
+max_relative_change = -0.05
+
+[[eval.gates]]
+group = "source=nayana_en"
+metric = "cer"
+max_absolute_change = 0.005

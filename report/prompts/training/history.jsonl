@@ -1,0 +1,1 @@
+{"date": "2026-12-18T13:29:29+00:00", "run": "words_pilot", "stage": "1A", "starts_from": "base", "start_model": "deepseek-ai/DeepSeek-OCR-2", "config": "configs/stage1/1a_printed.toml", "output_dir": "outputs/runs/words_pilot", "prompts": {"crop_ocr": "p-8261c4fec7"}, "sources": [{"name": "mozhi_hi", "task": "crop_ocr", "share": 1.0}]}

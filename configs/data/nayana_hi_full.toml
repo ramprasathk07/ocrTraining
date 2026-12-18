@@ -6,7 +6,7 @@ lang = "hi"
 root = "downloads/nayana_hi_2025"
 shards = 82
 out_dir = "outputs/data/crops/nayana_hi_full"
-dev_percent = 50   # half the documents held out for evaluation (decided 2026-12-18)
+dev_percent = 10   # full run: 10% of documents held out (decided 2026-12-18); pilot uses 50
 
 [[downloads]]
 name = "nayana_hi"

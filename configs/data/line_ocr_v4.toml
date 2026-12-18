@@ -1,0 +1,45 @@
+# Hindi-English Line OCR v4.1 (hari31416), the author's own release: 3,316 real printed book lines
+# (public domain, 1882-1950, visually verified) + 50,000 synthetic lines/words in train; book-level
+# splits (train / validation -> dev / test). Non-commercial academic research terms.
+# https://huggingface.co/datasets/hari31416/hindi-english-line-ocr (v4 config)
+#   python -m dataEngine --config configs/data/line_ocr_v4.toml download --source line_ocr_v4
+#   python -m dataEngine --config configs/data/line_ocr_v4.toml crops --source line_ocr_real
+#   python -m dataEngine --config configs/data/line_ocr_v4.toml crops --source line_ocr_synth
+[[sources]]
+name = "line_ocr_real"
+converter = "line_ocr_v4"
+root = "downloads/line_ocr_v4"
+data_source = "real"
+out_dir = "outputs/data/crops/line_ocr_real"
+
+[[sources]]
+name = "line_ocr_synth"
+converter = "line_ocr_v4"
+root = "downloads/line_ocr_v4"
+data_source = "synthetic"
+out_dir = "outputs/data/crops/line_ocr_synth"
+
+[[downloads]]
+name = "line_ocr_v4"
+dest = "downloads/line_ocr_v4"
+licence = "Non-commercial academic research (license: other), hari31416"
+archives = [
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/test-00000-of-00001.parquet", sha256 = "32c13070c77b553260f77f41644fc5e83e7c6ce57d273e30eb91ca867f47ebe2" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00000-of-00016.parquet", sha256 = "8c57561516552479cb5b992d88c7b930fcde9007d92444fa7173a13d5380857b" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00001-of-00016.parquet", sha256 = "ad30fffd7c22de974a601bd037826f481fe53bd184b259528cbc8b0c167cd7fe" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00002-of-00016.parquet", sha256 = "1d6f07f80de79afb8f1104d38a805dc9fe7680e31e6530c622bf579981328810" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00003-of-00016.parquet", sha256 = "d99ceb8c6bccd6f4829f81ba2a37acdbf064fbbba42bd1686da7c346acdd3828" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00004-of-00016.parquet", sha256 = "68e76f563e96329b92641386c1114980f0083b2bd70be0b36e91b0e5f8dcd910" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00005-of-00016.parquet", sha256 = "6b321ee488838bfa5d52325f8a8a79119866e63862f0f66a599c980cb098020d" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00006-of-00016.parquet", sha256 = "927e92db23937afe6e18eb472dcc7be00c09725f38b229ad2b6d0ae0d701ce98" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00007-of-00016.parquet", sha256 = "5374ac642fa6a32a76681595ad406e4ed291d046f0093ee94d5bc1bd52752b85" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00008-of-00016.parquet", sha256 = "51c0b36f9246daeb2607ce71fd27da2c28383e1644a1d6ce147b70066df86204" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00009-of-00016.parquet", sha256 = "42b0fadbe0a1c99f59d66e2742cacfc43c911195964f8d3109737a999d972102" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00010-of-00016.parquet", sha256 = "37278f953e23f2bafafe61051e45e409d9436eba40e13198055309f19e0b95ab" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00011-of-00016.parquet", sha256 = "bbc02e5a8318662d3d78a896a3768091c5a3f7142e3dc8003fd688f244b8d898" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00012-of-00016.parquet", sha256 = "2a9e32fa2f601f712b522a3b9ae70058ffe97c8788ea57c729f2dc32e3742159" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00013-of-00016.parquet", sha256 = "bebbf6ccc05d135eba438bf6bf48c9154176b26eaa046befc4de25da741f4299" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00014-of-00016.parquet", sha256 = "b403a73dc8a6fe71227733843a0dbe7969126d12965944e2a2d8f32b219a7d13" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/train-00015-of-00016.parquet", sha256 = "418d00ad71967acf38d900a14a15d7ab57ae333203c5fd54bfa64f980f6e152e" },
+    { url = "https://huggingface.co/datasets/hari31416/hindi-english-line-ocr/resolve/3c2b49585a3e817a0439e74b505a166a00c5a58d/v4/data/validation-00000-of-00001.parquet", sha256 = "9586b5264475351940f535334da60bf1d2e0f6dbc283bb02a52ad1ca2d127fcb" },
+]

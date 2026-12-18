@@ -1,0 +1,6 @@
+[model]
+attn_implementation = "flash_attention_2"
+
+[train]   # smoke S9 on the server confirms the longest page fits; global batch stays 64
+per_device_batch_size = 4
+gradient_checkpointing = true

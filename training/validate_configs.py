@@ -26,7 +26,9 @@ def main(root=Path("configs")):
         for overrides in [[], *[[p] for p in profiles]]:
             train = load_config(path, overrides).train
             grad_accum_steps(train.global_batch_size, train.per_device_batch_size, 1)
-    for experiment in (root / "experiments").glob("1a_nayana_*.toml"):
+    for experiment in (root / "experiments").glob("1a_*.toml"):
+        if experiment.name == "1a_word_control.toml":
+            continue
         for profile in profiles:
             for control in [[], [experiment.with_name("1a_word_control.toml")]]:
                 cfg = load_config(root / "stage1/1a_printed.toml", [profile, experiment, *control])

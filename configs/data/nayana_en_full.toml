@@ -1,13 +1,13 @@
 # Cognitive Lab, NayanaOCR Corpus 2025, English (same documents as nayana_hi). See data_src/STAGE_1A.md.
-# dev_percent must equal nayana_hi's: one document's Hindi and English pages share a split.
+# dev_percent must equal nayana_hi's (pilot 50, full 10): one document's Hindi and English pages share a split.
 [[sources]]
 name = "nayana_en"
 converter = "nayana"
 lang = "en"
 root = "downloads/nayana_en_2025"
-shards = 81
+shards = 20   # ~8.6K train pages: ~2 passes at a 5% share
 out_dir = "outputs/data/crops/nayana_en_full"
-dev_percent = 50
+dev_percent = 10   # full run: 10% of documents held out (decided 2026-12-18); pilot uses 50
 
 [[downloads]]
 name = "nayana_en"
@@ -34,65 +34,4 @@ archives = [
     { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00017-of-00081.parquet", sha256 = "7fbb3130f3091273ccb20971c0d347c5f1b9dcf1b5d1415912512e4eb79a77f9" },
     { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00018-of-00081.parquet", sha256 = "407489d45167b2707681086056187647888b7b7c3664d9d8717fbce402eea277" },
     { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00019-of-00081.parquet", sha256 = "5b14fcde443ca56b19bce121024b3fb1b10bea16fd3f30a0d07dce3abe0b1d87" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00020-of-00081.parquet", sha256 = "9260dff01793faca62305d952a0594ab623198355416a2e78f7ce66b98bc6b1d" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00021-of-00081.parquet", sha256 = "8de2539a32a6d404758da3fa8734c995d2435fb83482da09e9f3d678cdfe7382" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00022-of-00081.parquet", sha256 = "5b79aef66468010316749f6e892619007003f5bd1ce2410379081f967728cad0" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00023-of-00081.parquet", sha256 = "0a4735240263b5808cc90b33c68d564d4d1e6ba64639810228336692791d9b07" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00024-of-00081.parquet", sha256 = "2f901f17356b1ed7ea1c4a6bf964fce7e65dfab0f803b3985e24b748cd0dbd4d" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00025-of-00081.parquet", sha256 = "f90d957ddb06989504a96b74a791404955de96d2ec1c1ffe0c8ce0dcae73ddb1" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00026-of-00081.parquet", sha256 = "19fd6ba8b5a4ea7c8cf901c12d67345825d9c49a1e651acc09120ff5b0fcd48d" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00027-of-00081.parquet", sha256 = "096d3701312b9dcfe82b3e83cab20d6e15ebe2d2797654285320c11b5d61eefc" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00028-of-00081.parquet", sha256 = "11e75714dc89d6302c11d1cf518f486fa56cee28a4d51ee1bf993dd42863ce89" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00029-of-00081.parquet", sha256 = "90feea0835983df8325a38a4ec57d0ec78cd043547e01fdd68b12f9ddb6ad9b9" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00030-of-00081.parquet", sha256 = "ce044d87498f4222a0d1a966d5cbb003be553292150c74cedc8ef620da3f5771" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00031-of-00081.parquet", sha256 = "284016b7f79bafba964b3be596a7626e0b9e9adaa1cf9bac77a7adba16b79504" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00032-of-00081.parquet", sha256 = "76cb2b70404628292bd6445e6dee247eedf44cc99c64969bae92cb787fbaf7ec" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00033-of-00081.parquet", sha256 = "45172dffd3d2450e0a7cbed06ea96864f7f9873a0a022cf396b5b3d32f56cd71" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00034-of-00081.parquet", sha256 = "34119ce031f66e2f6611f0ecce4a2a9bab18cdd0c111706db5c0a3a309cf60bb" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00035-of-00081.parquet", sha256 = "a22c445b5f6d01366c3ddda287bc3451e412073f30a4766749f78a8da682b3c7" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00036-of-00081.parquet", sha256 = "0db4510029de01c9649786120c95d76ec7ca6d6a8d5d55f0805780e082c30ca8" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00037-of-00081.parquet", sha256 = "5191f3b6be150205c135b68e0c1ce2f7e06b4057e7428de3598bf7850ddc4e94" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00038-of-00081.parquet", sha256 = "9d670a1b443ae4668f5e9286bb0554fcc3ac3f80378ab87d1cd980c8c1b71165" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00039-of-00081.parquet", sha256 = "0597af0795a600c638cb6c39f25278f44af6bb9de4858797df12cf8ae925de97" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00040-of-00081.parquet", sha256 = "eea4da0aa051aaaded96df510518f9fbb967034facba3dcb6e6422fc511b9803" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00041-of-00081.parquet", sha256 = "9ddc0d68b0144fdef38521420d609ed87b1a9015b05eb66307ac8e4e6d04fdf5" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00042-of-00081.parquet", sha256 = "83fa11bdee6b1a96d497aa63047d6170bdc671e207fc334c0c413705927edbca" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00043-of-00081.parquet", sha256 = "56486e708f743a293990bf789db81026c7284fbb7ea6b17dbcd79e834a703328" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00044-of-00081.parquet", sha256 = "0204b87ec708034022e0c8046b46ab94302dcd1619f8abef824a81be8fcd5462" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00045-of-00081.parquet", sha256 = "5b3b4793fffeac5a0a56ac97816b53383b142a9ccf0b44471337001088b805e0" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00046-of-00081.parquet", sha256 = "8c9074f5de9bb4ad98507629a51f6ce209fd153a5941842bc69e85a72fcf48c2" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00047-of-00081.parquet", sha256 = "54acdaba45b0c0860f05b77c6b8ad7ec845e4ba874ddf3c6fc483aa9ffb8e1a3" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00048-of-00081.parquet", sha256 = "43677842ce6b7c61d941256000a7227eea266a24535d4ade38db9cf6239ffefd" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00049-of-00081.parquet", sha256 = "b11871e90ff1b107797061fe30763e7f955798837c8f4e3172600c795b194474" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00050-of-00081.parquet", sha256 = "ac6d8044617e5b222cded95edf1e172ba76b1f47edd2a071ec3c2d59bc8d5422" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00051-of-00081.parquet", sha256 = "da901903ac92ed7e99cb6821a4b70bf33eb2358409d3e638c6161d48cfecb73f" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00052-of-00081.parquet", sha256 = "bcb139908e0d2aae893d1aa50b2dd1c5c53db034779b3ba3760e6293cda5b9f9" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00053-of-00081.parquet", sha256 = "ad1e609a23045d0b27aad5ac2a8ff0dc27ff2dbb07af4e6ed8fb218d5eff03c8" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00054-of-00081.parquet", sha256 = "96d6164954667771f05d47ff7865147a942b617403bf280a4ef5ba4ec0565a8b" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00055-of-00081.parquet", sha256 = "05c0169bbc107e78738d4ec92bdf2126da66cf22364e2cac4ab6ea4a3baf9016" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00056-of-00081.parquet", sha256 = "4f09800cde458fa1c4949f9cc10cbbd6b9a941ad572a129521db54391d9c1803" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00057-of-00081.parquet", sha256 = "ac5b513c07ab27d18f88881d8f2e3546c808ac923d42d2746e572a15fecec9f8" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00058-of-00081.parquet", sha256 = "47c70b595fb2d1c1ea0a88d1e00375185f3bf9fc69d88bd21a03d7630682fdc7" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00059-of-00081.parquet", sha256 = "b02beb9c91258a6ebd372378be51fb5c99778c67ab7473401b5e3d3bba50ba7a" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00060-of-00081.parquet", sha256 = "aa08999d2dff67351a41fe460a1f05d699d42d52e0a88eca2827f82019ca61ef" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00061-of-00081.parquet", sha256 = "3d111849e2ce1a9492a9c15c1f8aee0f72b2c0b7796ddcc86b835b39f0a93dea" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00062-of-00081.parquet", sha256 = "d8b1ee56b4f37b78c306f212c09e4ef22101ace9973d25366e60ccfe106ec74e" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00063-of-00081.parquet", sha256 = "24e37c073ff167c604aeb02a23b12e126eb47e7928060dd765265cfd5f670a03" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00064-of-00081.parquet", sha256 = "9bb72248a70ee2f79ccb00e6edba1be6357c877df33154fce447e3c03f751525" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00065-of-00081.parquet", sha256 = "f2f3d0e27306043a6606b35e25b4aed365444f36045922f6de337781b0fd92e5" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00066-of-00081.parquet", sha256 = "89f19e518e3e469cfd7a87347e53ae8d0b523ef01d1211f3b01939f028d9918e" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00067-of-00081.parquet", sha256 = "06f22ee8b939a0aa25034157b6a06f9c8d3b25e82686d2e60a541a1456b3e3a4" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00068-of-00081.parquet", sha256 = "0d9b2012257d0cfbc2dd568661504b7be06b11363627441f89091e78184919a2" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00069-of-00081.parquet", sha256 = "b39dd42196960e2b452e2eaa19c68d99967b76cb99ccab7cf7f3df58f7ab060c" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00070-of-00081.parquet", sha256 = "7e54b6df944862a6dc07ce15490441aab13a02d753110110aa0092440848129d" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00071-of-00081.parquet", sha256 = "5b9fa4275294ba44f4bba381c750de83cd8ddcd13c3477ca3b16f8ce4ab0f570" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00072-of-00081.parquet", sha256 = "f3266f3c78aa1d3aab3aaebd67dd3b537c97fc5a27dba16fa7aaff5e532244c8" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00073-of-00081.parquet", sha256 = "cb24a2c4ec22a9941a9b7a419d499d76eb71e07f61b8764b7e79b0e7bdd37781" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00074-of-00081.parquet", sha256 = "dc496f6be032e0dc8ac14c3ae1b6896c58e7cf0aa42edd169a18791b79ca166e" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00075-of-00081.parquet", sha256 = "e14fcdb99d63e5777cd146cd50844208d147fad618ba82bf189dd96158056647" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00076-of-00081.parquet", sha256 = "ae3d82f164b7abfee86f91a42f11f6559686ab2c7b79b43fe4322ce9b1fd13d7" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00077-of-00081.parquet", sha256 = "66725a873e10f32042b774b6168b2b6639ad84702968806624d07eb5e5e180d6" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00078-of-00081.parquet", sha256 = "80dce47654d9a37589fc69022885c48e39ce48f6115941d3e32692426edce3ef" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00079-of-00081.parquet", sha256 = "c8a46ead2b7c7bc0cfbe872ad9309e15acf1984cb7bdec0d30c967b7b7002f80" },
-    { url = "https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025/resolve/b220b074a8c82bb90427051e856e4c4edc79885b/en/train-00080-of-00081.parquet", sha256 = "f21d0501e503ff74053986ed6a77975f3933f4261561a227daba94a237fff030" },
 ]

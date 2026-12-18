@@ -86,21 +86,18 @@ def test_parquet_hindi(tmp_path):
 
 
 def test_languages_share_document_split():
-    for mode in ("pilot", "full"):
+    for mode, held_out in (("pilot", 50), ("full", 10)):
         hi, en = (
             tomllib.loads(Path(f"configs/data/nayana_{lang}_{mode}.toml").read_text("utf8"))
             for lang in ("hi", "en")
         )
-        assert hi["sources"][0]["dev_percent"] == en["sources"][0]["dev_percent"] == 50
+        assert hi["sources"][0]["dev_percent"] == en["sources"][0]["dev_percent"] == held_out
         assert len(en["downloads"][0]["archives"]) == en["sources"][0]["shards"]
 
 
-@pytest.mark.parametrize(
-    ("mode", "warmup", "pages"), [("pilot", 1600, 480), ("full", 40000, 12000)]
-)
-def test_page_mix(mode, warmup, pages):
+def test_page_mix(warmup=1600, pages=480):
     cfg = load_config(
-        Path("configs/stage1/1a_printed.toml"), [Path(f"configs/experiments/1a_nayana_{mode}.toml")]
+        Path("configs/stage1/1a_printed.toml"), [Path("configs/experiments/1a_nayana_pilot.toml")]
     )
     data = cfg.data
     assert data.sources[1].image.crop_mode and cfg.smoke.path == data.sources[1].path
@@ -120,7 +117,7 @@ def test_page_mix(mode, warmup, pages):
     control = load_config(
         Path("configs/stage1/1a_printed.toml"),
         [
-            Path(f"configs/experiments/1a_nayana_{mode}.toml"),
+            Path("configs/experiments/1a_nayana_pilot.toml"),
             Path("configs/experiments/1a_word_control.toml"),
         ],
     )
@@ -165,3 +162,25 @@ def test_smoke_accounts_for_tile_cost(tmp_path):
     assert longest_samples(
         items, lambda r, _: r, tmp_path, tokenizer, ImageConfig(1024, 768, True), 1
     ) == [items[1]]
+
+
+def test_full_run_uses_every_source_at_most_three_times():
+    cfg = load_config(
+        Path("configs/stage1/1a_printed.toml"), [Path("configs/experiments/1a_full.toml")]
+    )
+    data = cfg.data
+    # train records per source, measured or projected (Nayana: 86% kept, 10% of documents held out)
+    sizes = dict(
+        mozhi_hi=79753, line_ocr_real=3312, line_ocr_synth=52971, nayana_hi=35408, nayana_en=8600
+    )
+    levels = dict(mozhi_hi=["word"], line_ocr_real=["line"], line_ocr_synth=["line", "word"])
+    pools = [[SimpleNamespace(level=v) for v in levels.get(s.name, ["page"])] for s in data.sources]
+    shares = [s.share for s in data.sources]
+    plan = plan_samples(
+        pools, shares, data.epoch_size, data.num_epochs, data.phases, cfg.train.seed
+    )
+    assert len(plan) == 354000 and abs(sum(shares) - 1) < 1e-9
+    warmup = int(data.epoch_size * data.phases[0].fraction)
+    assert {data.sources[i].name for i, _ in plan[:warmup]} <= {"mozhi_hi", "line_ocr_synth"}
+    drawn = Counter(data.sources[i].name for i, _ in plan)
+    assert all(1.5 <= drawn[name] / size <= 3 for name, size in sizes.items()), drawn
