@@ -1,0 +1,6 @@
+[model]
+attn_implementation = "eager"   # no flash-attn on this server
+
+[train]   # smoke S9 decides; drop to 2 if it runs out of memory
+per_device_batch_size = 4
+gradient_checkpointing = true
