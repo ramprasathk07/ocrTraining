@@ -12,7 +12,7 @@ output_dir = "outputs/runs/stage1a_full"
 save_steps = 250
 eval_steps = 500
 
-[data]   # 177K x 2 = 354K samples, ~5,530 steps at batch 64; every source ~2 passes, none > 3
+[data]   # 177K x 2 = 354K samples, ~5,530 steps at batch 64; Hindi sources ~2 passes, English pages ~1, none > 3
 epoch_size = 177000
 num_epochs = 2
 max_target_tokens = 2048
@@ -51,14 +51,15 @@ image = { base_size = 1024, image_size = 1024, crop_mode = false }
 name = "nayana_hi"
 task = "crop_ocr"
 path = "outputs/data/crops/nayana_hi_full"
-share = 0.20
+share = 0.225
 image = { base_size = 1024, image_size = 768, crop_mode = true }
 
-[[data.sources]]   # ~8.6K English pages (20 shards), same documents and split rule: ~2 passes
+[[data.sources]]   # ~8.6K English pages (20 shards), same split rule: ~0.9 passes. OCR-2 already
+# reads English; a small replay guards against forgetting it (decided 2026-12-19)
 name = "nayana_en"
 task = "crop_ocr"
 path = "outputs/data/crops/nayana_en_full"
-share = 0.05
+share = 0.025
 image = { base_size = 1024, image_size = 768, crop_mode = true }
 
 [smoke]   # longest Hindi pages: worst-case memory at the hardware overlay's micro-batch

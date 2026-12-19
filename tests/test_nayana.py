@@ -187,4 +187,8 @@ def test_full_run_uses_every_source_at_most_three_times():
     warmup = int(data.epoch_size * data.phases[0].fraction)
     assert {data.sources[i].name for i, _ in plan[:warmup]} <= {"mozhi_hi", "line_ocr_synth"}
     drawn = Counter(data.sources[i].name for i, _ in plan)
-    assert all(1.5 <= drawn[name] / size <= 3 for name, size in sizes.items()), drawn
+    passes = {name: drawn[name] / size for name, size in sizes.items()}
+    assert all(p <= 3 for p in passes.values()), passes
+    # English pages are a small replay: OCR-2 already reads English (decided 2026-12-19)
+    assert all(p >= 1.5 for name, p in passes.items() if name != "nayana_en"), passes
+    assert 0.8 <= passes["nayana_en"] < 1.5, passes
