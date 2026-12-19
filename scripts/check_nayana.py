@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from dataEngine.records import read_crops
-from dataEngine.sources.nayana import document_split, faint, text_boxes, transcript
+from dataEngine.sources.nayana import document_split, faint, oversized, text_boxes, transcript
 from dataEngine.storage import read_config
 from models.deepseek_ocr.inputs import load_image
 from tracking.lineage import sha256
@@ -51,6 +51,9 @@ def check(cfg):
                     counts["duplicate_image"] += 1
                     continue
                 images.add(image_hash)
+                if oversized(data):
+                    counts["filtered_oversized"] += 1
+                    continue
                 regions = row["regions.json"]
                 with Image.open(io.BytesIO(data)) as raw:
                     try:

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -34,6 +35,17 @@ def faint(data, boxes):
     with Image.open(io.BytesIO(data)) as image:
         gray = image.convert("L")
         return any(gray.crop(box).getextrema()[0] >= 245 for box in boxes)
+
+
+def oversized(data):
+    """True past PIL's decompression-bomb limit: pages are ~8 MP, so >89 MP ones are unreadable
+    at the model's 1024 view, slow to decode, and past 179 MP PIL refuses to open them."""
+    try:
+        with warnings.catch_warnings(action="error", category=Image.DecompressionBombWarning):
+            Image.open(io.BytesIO(data)).close()
+    except (Image.DecompressionBombWarning, Image.DecompressionBombError):
+        return True
+    return False
 
 
 def text_boxes(regions):
@@ -99,6 +111,9 @@ def convert(source: dict, out_dir: Path, workers: int) -> int:
                     skipped["duplicate image"] += 1
                     continue
                 seen_images.add(checksum)
+                if oversized(data):
+                    skipped["oversized page"] += 1
+                    continue
                 with Image.open(io.BytesIO(data)) as image:
                     image.verify()
                     try:

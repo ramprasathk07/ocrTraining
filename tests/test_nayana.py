@@ -35,15 +35,17 @@ def test_page_order_and_split():
     assert document_split("document_31_page_20", 10) == document_split("document_31_page_0", 10)
 
 
-def test_parquet_hindi(tmp_path):
+def test_parquet_hindi(tmp_path, monkeypatch):
     pa = pytest.importorskip("pyarrow")
     import pyarrow.parquet as pq
 
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1500)  # 32x32 pages fit; 48 warns, 64 errors
     rows = []
-    for i in range(41):  # the last page is white: its labeled text is unreadable
+    for i in range(43):  # page 40 is white: its labeled text is unreadable; 41-42 are oversized
         data = io.BytesIO()
-        color = (i * 6, 0, 0) if i < 40 else "white"
-        Image.new("RGB", (32, 32), color).save(data, format="JPEG", quality=100)
+        color = (i * 6, 0, 0) if i < 40 else "white" if i == 40 else "black"
+        size = {41: 48, 42: 64}.get(i, 32)
+        Image.new("RGB", (size, size), color).save(data, format="JPEG", quality=100)
         rows.append(
             {
                 "image_id.txt": f"document_{i}_page_1",
@@ -61,7 +63,8 @@ def test_parquet_hindi(tmp_path):
         r.text == "हिन्दी" and r.level == "page" and (out / r.image).exists() for r in records
     )
     quality = json.loads((out / "quality.json").read_text())
-    assert quality["total"] == 41 and quality["skipped"] == {"faint labeled region": 1}
+    assert quality["total"] == 43
+    assert quality["skipped"] == {"faint labeled region": 1, "oversized page": 2}
     assert len(records) == 40
 
     from scripts.check_nayana import check
@@ -79,7 +82,8 @@ def test_parquet_hindi(tmp_path):
     )
     archive = dict(url=shard.name, sha256=sha256(shard))
     cfg = {"sources": [source], "downloads": [{"archives": [archive]}]}
-    assert check(cfg)["filtered_faint"] == 1
+    counts = check(cfg)
+    assert (counts["filtered_faint"], counts["filtered_oversized"]) == (1, 2)
     (out / records[0].image).write_bytes(b"incorrect image")
     with pytest.raises(ValueError, match="Wrong image"):
         check(cfg)
