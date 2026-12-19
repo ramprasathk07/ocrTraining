@@ -21,6 +21,29 @@ def portable(value):
     return logical_path(value) if isinstance(value, str) else value
 
 
+# Speed, memory and logging settings: --resume may change these, never the recipe.
+RUNTIME_KEYS = {
+    "model": ("attn_implementation",),
+    "train": (
+        "per_device_batch_size",
+        "gradient_checkpointing",
+        "logging_steps",
+        "eval_steps",
+        "save_steps",
+    ),
+    "data": ("num_workers",),
+}
+
+
+def recipe_digest(raw):
+    """Config digest without RUNTIME_KEYS: the settings that decide the trained weights."""
+    recipe = {key: dict(value) if isinstance(value, dict) else value for key, value in raw.items()}
+    for section, keys in RUNTIME_KEYS.items():
+        for key in keys:
+            recipe.get(section, {}).pop(key, None)
+    return digest(portable(recipe))
+
+
 def sha256(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()

@@ -37,7 +37,15 @@ import tracking
 from dataEngine.storage import storage_path
 from models.deepseek_ocr.inputs import collate
 from models.deepseek_ocr.loader import load_model, load_tokenizer
-from tracking.lineage import git_state, provenance, read_lineage, require_clean, stamp, weights
+from tracking.lineage import (
+    git_state,
+    provenance,
+    read_lineage,
+    recipe_digest,
+    require_clean,
+    stamp,
+    weights,
+)
 from training.config import RunConfig, grad_accum_steps, load_config
 from training.data import build_datasets
 from training.lora import apply_lora, build_optimizer
@@ -337,9 +345,11 @@ def main() -> None:
                 if not previous.exists() or not get_last_checkpoint(str(out)):
                     parser.error("No saved run to resume")
                 old = json.loads(previous.read_text("utf8"))
-                for key in ("resolved_config_sha256", "parent_model", "dataset_fingerprint"):
+                for key in ("parent_model", "dataset_fingerprint"):
                     if old.get(key) != metadata[key]:
                         parser.error(f"Resume mismatch: {key}")
+                if recipe_digest(old["config"]) != recipe_digest(cfg.raw):
+                    parser.error("Resume mismatch: recipe (only RUNTIME_KEYS may change)")
         train(cfg, args.config, metadata, args.profile, args.resume)
 
 

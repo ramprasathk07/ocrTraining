@@ -108,6 +108,21 @@ def test_lineage_survives_storage_move(tmp_path, monkeypatch):
     assert hashes[0] == hashes[1]
 
 
+def test_resume_allows_runtime_changes_only():
+    from tracking.lineage import recipe_digest
+
+    raw = load_config(STAGE).raw
+    before = json.dumps(raw, sort_keys=True)
+    faster = json.loads(before)
+    faster["model"]["attn_implementation"] = "eager"
+    faster["train"].update(per_device_batch_size=2, eval_steps=1, save_steps=1)
+    faster["data"]["num_workers"] = 1
+    assert recipe_digest(faster) == recipe_digest(raw)
+    faster["train"]["learning_rate"] = 1.0
+    assert recipe_digest(faster) != recipe_digest(raw)
+    assert json.dumps(raw, sort_keys=True) == before  # the digest does not edit the config
+
+
 def test_guard():
     for name in ("dataEngine/data/page.png", "report/x/report_test.md", ".env", "x/m.safetensors"):
         assert forbidden(name)

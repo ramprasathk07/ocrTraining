@@ -10,14 +10,14 @@ description = "Printed Hindi + English: Mozhi words, Line OCR v4 lines, Nayana p
 [train]
 output_dir = "outputs/runs/stage1a_full"
 save_steps = 250
-eval_steps = 500
+eval_steps = 250   # dev loss at every checkpoint
 
 [data]   # 177K x 2 = 354K samples, ~5,530 steps at batch 64; Hindi sources ~2 passes, English pages ~1, none > 3
 epoch_size = 177000
 num_epochs = 2
 max_target_tokens = 2048
 dev_size = 2000
-num_workers = 4
+num_workers = 8   # pages decode ~8 MP JPEGs; 4 left the GPU waiting
 
 [[data.phases]]   # epoch 1: words first, then everything
 fraction = 0.25
