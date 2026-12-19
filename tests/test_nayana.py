@@ -168,27 +168,41 @@ def test_smoke_accounts_for_tile_cost(tmp_path):
     ) == [items[1]]
 
 
-def test_full_run_uses_every_source_at_most_three_times():
-    cfg = load_config(
-        Path("configs/stage1/1a_printed.toml"), [Path("configs/experiments/1a_full.toml")]
-    )
+def planned_passes(overlays, sizes, levels):
+    """Times each source's train records are drawn by the config's sample plan."""
+    cfg = load_config(Path("configs/stage1/1a_printed.toml"), [Path(o) for o in overlays])
     data = cfg.data
-    # train records per source, measured or projected (Nayana: 86% kept, 10% of documents held out)
-    sizes = dict(
-        mozhi_hi=79753, line_ocr_real=3312, line_ocr_synth=52971, nayana_hi=35408, nayana_en=8600
-    )
-    levels = dict(mozhi_hi=["word"], line_ocr_real=["line"], line_ocr_synth=["line", "word"])
     pools = [[SimpleNamespace(level=v) for v in levels.get(s.name, ["page"])] for s in data.sources]
     shares = [s.share for s in data.sources]
     plan = plan_samples(
         pools, shares, data.epoch_size, data.num_epochs, data.phases, cfg.train.seed
     )
-    assert len(plan) == 354000 and abs(sum(shares) - 1) < 1e-9
+    assert abs(sum(shares) - 1) < 1e-9
     warmup = int(data.epoch_size * data.phases[0].fraction)
-    assert {data.sources[i].name for i, _ in plan[:warmup]} <= {"mozhi_hi", "line_ocr_synth"}
+    words = {s.name for s in data.sources if "word" in levels.get(s.name, [])}
+    assert {data.sources[i].name for i, _ in plan[:warmup]} <= words
     drawn = Counter(data.sources[i].name for i, _ in plan)
-    passes = {name: drawn[name] / size for name, size in sizes.items()}
+    return len(plan), {name: drawn[name] / size for name, size in sizes.items()}
+
+
+def test_full_run_uses_every_source_at_most_three_times():
+    # train records per source, measured or projected (Nayana: 86% kept, 10% of documents held out)
+    sizes = dict(
+        mozhi_hi=79753, line_ocr_real=3312, line_ocr_synth=52971, nayana_hi=35408, nayana_en=8600
+    )
+    levels = dict(mozhi_hi=["word"], line_ocr_real=["line"], line_ocr_synth=["line", "word"])
+    total, passes = planned_passes(["configs/experiments/1a_full.toml"], sizes, levels)
+    assert total == 354000
     assert all(p <= 3 for p in passes.values()), passes
     # English pages are a small replay: OCR-2 already reads English (decided 2026-12-19)
     assert all(p >= 1.5 for name, p in passes.items() if name != "nayana_en"), passes
     assert 0.8 <= passes["nayana_en"] < 1.5, passes
+
+
+def test_ready_run_uses_server_sources_two_to_three_times():
+    # measured on the server: 24,735 Nayana Hindi train pages after filtering
+    overlays = ["configs/experiments/1a_full.toml", "configs/experiments/1a_ready.toml"]
+    sizes = dict(mozhi_hi=79753, nayana_hi=24735)
+    total, passes = planned_passes(overlays, sizes, dict(mozhi_hi=["word"]))
+    assert total == 236000
+    assert all(2 <= p <= 3 for p in passes.values()), passes

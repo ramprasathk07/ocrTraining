@@ -1,0 +1,57 @@
+# Stack after 1a_full.toml: the final 1A on the sources already on the server, Mozhi words +
+# Nayana Hindi pages (decided 2026-12-19; Line OCR and Nayana English blocked by the proxy).
+# Arrays replace, so only the source lists and gates change; phases and the rest stay 1a_full's.
+# No line-level data and no English replay: the English gate cannot run.
+name = "stage1a_ready"
+
+[stage]
+description = "Printed Hindi: Mozhi words + Nayana pages (free OCR)"
+
+[train]
+output_dir = "outputs/runs/stage1a_ready"
+
+[data]   # 118K x 2 = 236K samples, ~3,690 steps at batch 64
+epoch_size = 118000
+
+[[data.sources]]   # 79,753 real printed Hindi words: 2.2 passes
+name = "mozhi_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/mozhi_hi"
+share = 0.70
+
+[[data.sources]]   # 24,735 Hindi pages (82 shards, 10% of documents held out): 2.5 passes
+name = "nayana_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_hi_full"
+share = 0.30
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[eval]
+output_dir = "outputs/runs/stage1a_ready/eval"
+report_dir = "report/stage1a_ready"
+
+[[eval.sources]]
+name = "mozhi_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/mozhi_hi"
+limit = 2000
+max_new_tokens = 128
+
+[[eval.sources]]
+name = "nayana_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_hi_full"
+limit = 500
+max_new_tokens = 3072
+image = { base_size = 1024, image_size = 768, crop_mode = true }
+
+[[eval.gates]]
+group = "source=mozhi_hi"
+metric = "cer"
+max_absolute_change = 0.005
+max_value = 0.03
+
+[[eval.gates]]
+group = "source=nayana_hi"
+metric = "cer"
+max_relative_change = -0.05
