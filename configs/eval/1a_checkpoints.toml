@@ -1,0 +1,35 @@
+# Original model vs saved 1A checkpoints on held-out Mozhi words and Nayana Hindi pages.
+# Run through scripts/eval_checkpoints.sh. Everything it writes stays in git-ignored outputs/.
+name = "1a_checkpoints"
+
+[model]
+name_or_path = "deepseek-ai/DeepSeek-OCR-2"
+revision = "aaa02f3811945a91062062994c5c4a3f4c0af2b0"
+attn_implementation = "eager"
+
+[image]
+base_size = 1024
+image_size = 768
+crop_mode = false
+
+[eval]
+output_dir = "outputs/eval/1a_checkpoints"
+report_dir = "outputs/eval/1a_checkpoints"
+prompts_dir = "outputs/eval/1a_checkpoints/prompts"   # not the tracked registry: the training checkout must stay clean
+no_repeat_ngram_size = 35
+seed = 1234
+
+[[eval.sources]]
+name = "mozhi_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/mozhi_hi"
+limit = 1000
+max_new_tokens = 128
+
+[[eval.sources]]
+name = "nayana_hi"
+task = "crop_ocr"
+path = "outputs/data/crops/nayana_hi_full"
+limit = 100
+max_new_tokens = 3072
+image = { base_size = 1024, image_size = 768, crop_mode = true }
